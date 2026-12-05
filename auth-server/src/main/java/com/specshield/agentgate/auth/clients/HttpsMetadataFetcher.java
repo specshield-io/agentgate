@@ -83,7 +83,14 @@ public class HttpsMetadataFetcher implements MetadataFetcher {
             return Optional.of(Duration.ZERO);
         }
         Matcher m = MAX_AGE.matcher(value);
-        // At most 9 digits, so parsing cannot overflow; longer values are ignored (the cache TTL cap applies anyway).
-        return m.find() ? Optional.of(Duration.ofSeconds(Integer.parseInt(m.group(1)))) : Optional.empty();
+        if (!m.find()) {
+            return Optional.empty();
+        }
+        try {
+            // At most 9 digits by the pattern; longer values are ignored (the cache TTL cap applies anyway).
+            return Optional.of(Duration.ofSeconds(Integer.parseInt(m.group(1))));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
     }
 }
