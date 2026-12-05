@@ -54,7 +54,7 @@
         <jqwik.version>1.10.2</jqwik.version>
         <!-- 3.13.x: the latest stable line (4.0.0 is still in beta). -->
         <wiremock.version>3.13.2</wiremock.version>
-        <rest-assured.version>6.3.0</rest-assured.version>
+        <rest-assured.version>7.0.0</rest-assured.version>
         <!-- MCP Java SDK client for contract tests: the same version Spring AI 2.0.3 uses on the server side. -->
         <mcp-sdk.version>2.1.0</mcp-sdk.version>
         <bucket4j.version>8.23.0</bucket4j.version>
