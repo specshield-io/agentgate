@@ -57,7 +57,7 @@ ARG APP_VERSION=dev
 LABEL org.opencontainers.image.title="agentgate-auth-server" \
       org.opencontainers.image.description="SpecShield Labs internal demonstration. Synthetic data only." \
       org.opencontainers.image.licenses="Apache-2.0" \
-      org.opencontainers.image.source="https://github.com/specshield-labs/agentgate" \
+      org.opencontainers.image.source="https://github.com/specshield-io/agentgate" \
       org.opencontainers.image.revision="${GIT_SHA}" \
       org.opencontainers.image.version="${APP_VERSION}"
 COPY --from=build --chown=agentgate:agentgate /workspace/extracted/auth-server/dependencies/ ./
@@ -75,7 +75,7 @@ ARG APP_VERSION=dev
 LABEL org.opencontainers.image.title="agentgate-app" \
       org.opencontainers.image.description="SpecShield Labs internal demonstration. Synthetic data only." \
       org.opencontainers.image.licenses="Apache-2.0" \
-      org.opencontainers.image.source="https://github.com/specshield-labs/agentgate" \
+      org.opencontainers.image.source="https://github.com/specshield-io/agentgate" \
       org.opencontainers.image.revision="${GIT_SHA}" \
       org.opencontainers.image.version="${APP_VERSION}"
 COPY --from=build --chown=agentgate:agentgate /workspace/extracted/agentgate-app/dependencies/ ./
