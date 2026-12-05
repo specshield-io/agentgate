@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Dependabot: no major updates for REST Assured; CodeQL action updates grouped into one PR.
+
 ### Added
 
 - Repository bootstrap (B0): Maven modules `agentgate-core`, `agentgate-mcp`, `agentgate-playground`, `agentgate-app`
