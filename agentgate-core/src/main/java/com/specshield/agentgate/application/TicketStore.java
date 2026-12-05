@@ -16,6 +16,15 @@ public interface TicketStore {
     /** Every ticket of the tenant, by number. Search with filters and paging arrives with the REST API (B2). */
     List<Ticket> list(UUID tenantId);
 
+    /**
+     * One page of the tenant's tickets matching the filter, newest number first. With {@code requesterId} set, only
+     * tickets raised by that user (what a requester may see).
+     */
+    PageResult<Ticket> search(UUID tenantId, TicketFilter filter, UUID requesterId, PageQuery page);
+
+    /** At most {@code limit} matching tickets, newest number first, for export. */
+    List<Ticket> export(UUID tenantId, TicketFilter filter, int limit);
+
     /** The next free number of the tenant, atomically (FS-1001, FS-1002, ...). */
     TicketNumber nextNumber(UUID tenantId);
 

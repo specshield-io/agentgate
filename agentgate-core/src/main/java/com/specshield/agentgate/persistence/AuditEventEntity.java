@@ -70,6 +70,10 @@ class AuditEventEntity {
         this.at = event.at();
     }
 
+    Long id() {
+        return id;
+    }
+
     AuditEvent toDomain() {
         return new AuditEvent(
                 tenantId,

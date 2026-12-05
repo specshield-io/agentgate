@@ -10,21 +10,21 @@ anything: a human supervisor decides.
 
 ## Status
 
-Built so far: the **repository bootstrap (B0)** and **domain, tenancy and audit (B1)**. What exists today:
+Built so far: the **repository bootstrap (B0)**, **domain, tenancy and audit (B1)** and the **REST API (B2)**. What exists today:
 
 | Area | State |
 |---|---|
 | Domain | Tickets (`FS-1001`...), state machine NEW → ASSIGNED → IN_PROGRESS → COMPLETION_REQUESTED → CLOSED (or CANCELLED), completion approvals decided only by a human supervisor, audit event per change |
 | Data | PostgreSQL 17 via Flyway; `tenant_id` on every table, tenant-scoped repositories, append-only audit ([ADR 0002](docs/adr/0002-tenant-isolation-and-append-only-audit.md)); synthetic demo seed of 2 tenants and 40 tickets |
 | Build | Maven multi-module, Java 25, Spring Boot 4.1.3, `./mvnw verify` with unit, integration and architecture tests |
-| REST API | `GET /api/v1/meta`; RFC 9457 problem+json for every error; OpenAPI at `/v3/api-docs` ([docs/openapi.json](docs/openapi.json)) |
-| Security | Deny by default; bearer JWT (signature, expiry, issuer) on `/api/**` and `/mcp` |
+| REST API | Tickets (search with full text and paging, create, assign, start, request completion, cancel, comments), approvals (human supervisors only), audit trail, CSV export; `Idempotency-Key` on creates; RFC 9457 problem+json for every error; OpenAPI at `/v3/api-docs` ([docs/openapi.json](docs/openapi.json)) |
+| Security | Deny by default; bearer JWT (signature, expiry, issuer) on `/api/**` and `/mcp`; scopes per endpoint; caller (tenant, user, HUMAN or AGENT) from the token, role from the directory ([ADR 0003](docs/adr/0003-caller-identity-and-actor-type.md)) |
 | MCP server | Streamable HTTP at `/mcp`, stateless, server `agentgate`; **no tools, resources or prompts yet** |
 | Auth server | Spring Authorization Server with one client-credentials client (`agentgate-playground`) |
 | Playground | Anthropic client wiring only, off by default |
 | Portal | Placeholder page only |
 
-Not built yet, in order: the REST API for tickets (B2), audience-bound tokens, Protected
+Not built yet, in order: user sign-in with demo personas and tokens that carry `tenant_id` and `client_id`, audience-bound tokens, Protected
 Resource Metadata and the `Origin` check (B3), MCP tools (B4), guardrails (B5), the portal (B6), the playground (B7) and
 evals (B8). Until B3, the app accepts any unexpired token from its issuer: audience binding is not in place yet.
 
@@ -83,6 +83,10 @@ curl -s -X POST http://127.0.0.1:8080/mcp -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
 ```
+
+The ticket endpoints need a token for a user of a tenant (`sub`, `tenant_id`, `client_id` claims). The authorization
+server issues such tokens from B3; until then the client-credentials token above gets 403 on `/api/v1/tickets`, and the
+ticket API is exercised by the integration tests.
 
 That client secret is a synthetic, local-only value; the `prod` profile requires `AGENTGATE_PLAYGROUND_CLIENT_SECRET`
 (a `{bcrypt}` hash) and has no defaults. `scripts/fresh-clone-check.sh` runs all of the above and tears the stack down.

@@ -8,11 +8,11 @@ final class Text {
     /** Strips surrounding whitespace and checks the length of what remains. */
     static String required(String value, String field, int min, int max) {
         if (value == null) {
-            throw new IllegalArgumentException(field + " is required");
+            throw new InvalidInputException(field + " is required");
         }
         String stripped = value.strip();
         if (stripped.length() < min || stripped.length() > max) {
-            throw new IllegalArgumentException(field + " must be " + min + " to " + max + " characters");
+            throw new InvalidInputException(field + " must be " + min + " to " + max + " characters");
         }
         return stripped;
     }
@@ -24,7 +24,7 @@ final class Text {
         }
         String stripped = value.strip();
         if (stripped.length() > max) {
-            throw new IllegalArgumentException(field + " must be at most " + max + " characters");
+            throw new InvalidInputException(field + " must be at most " + max + " characters");
         }
         return stripped;
     }

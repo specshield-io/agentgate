@@ -3,8 +3,10 @@ package com.specshield.agentgate.application;
 import com.specshield.agentgate.domain.Actor;
 import com.specshield.agentgate.domain.Approval;
 import com.specshield.agentgate.domain.ApprovalDecision;
+import com.specshield.agentgate.domain.NotPermittedException;
 import com.specshield.agentgate.domain.Ticket;
 import com.specshield.agentgate.domain.TicketChange;
+import com.specshield.agentgate.domain.TicketPolicy;
 import com.specshield.agentgate.domain.TicketWorkflow;
 import java.time.Clock;
 import java.util.List;
@@ -33,7 +35,16 @@ public class ApprovalService {
 
     @Transactional(readOnly = true)
     public List<Approval> pending(Actor actor) {
-        return approvals.list(actor.tenantId(), ApprovalDecision.PENDING);
+        return list(actor, ApprovalDecision.PENDING);
+    }
+
+    /** The approvals of the caller's tenant with this decision, oldest request first. Human supervisors only. */
+    @Transactional(readOnly = true)
+    public List<Approval> list(Actor actor, ApprovalDecision decision) {
+        if (!TicketPolicy.canListApprovals(actor)) {
+            throw new NotPermittedException("list approvals");
+        }
+        return approvals.list(actor.tenantId(), decision);
     }
 
     @Transactional

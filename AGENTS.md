@@ -82,7 +82,11 @@ Package root `com.specshield.agentgate`:
 8. Schema changes are forward-only Flyway migrations in `agentgate-core/src/main/resources/db/migration`
    (`V<n>__description.sql`). Hibernate only validates (`ddl-auto: validate`). The audit tables are append-only: a
    trigger refuses `UPDATE`/`DELETE`, and in prod the app role has no such grant (ADR 0002).
-9. **State changes go through `domain.TicketWorkflow`.** It applies `TicketPolicy` and the state machine and returns the
+9. **Who is calling comes from the token, never from the request.** `config.JwtCallerSource` (app) maps `sub`,
+   `tenant_id` and `client_id` to a `Caller`; only clients in `agentgate.security.human-client-ids` are HUMAN, every
+   other client is AGENT. The role comes from the directory. Controllers take a domain `Actor` parameter
+   ([ADR 0003](docs/adr/0003-caller-identity-and-actor-type.md)); never read identity from headers or bodies.
+10. **State changes go through `domain.TicketWorkflow`.** It applies `TicketPolicy` and the state machine and returns the
    new ticket, any approval and the audit event; the application service stores all three in one transaction. Approval
    decisions live in `application.ApprovalService`, which `mcp` and `playground` must not depend on (ArchUnit). Audit
    summaries carry status and assignment only, never user-written text.
@@ -107,7 +111,12 @@ MCP tool errors are tool results with `isError: true` and a short, helpful messa
   is a break a maintainer approves explicitly by labelling the PR `api-break-approved`; say why in the PR.
 - The MCP tool manifest is pinned (`tool-manifest.lock`, from B4). Changing a tool's name, description or schema
   without updating the lock in the same PR fails CI.
-- State-changing REST endpoints that create things accept `Idempotency-Key`; MCP write tools take `idempotency_key`.
+- State-changing REST endpoints that create things accept `Idempotency-Key` (`POST /api/v1/tickets`, `POST
+  /api/v1/tickets/{id}/comments`); MCP write tools take `idempotency_key`. Handled by `web.IdempotencyFilter` and
+  `application.IdempotencyService` (Ledgerline's approach), with keys scoped to the caller (tenant, user, client).
+- Ticket commands take an optional `version`; a stale one is 409 `stale-version`. Lists are paged (`page`, `size`,
+  `size` clamped to 50).
+- CSV exports are RFC 4180 and neutralise formula cells (`= + - @`, tab, CR get a leading `'`; `web.Csv`).
 - Every state-changing command writes an audit row in the same transaction as the change.
 
 ### Security
@@ -128,6 +137,9 @@ MCP tool errors are tool results with `isError: true` and a short, helpful messa
 - **Every behaviour change ships with tests.** No exceptions for "small" changes.
 - **Integration tests use Testcontainers PostgreSQL 17 (`postgres:17-alpine`), never H2.** Use `@ServiceConnection`.
   Integration test classes end in `IT` (run by failsafe). Unit tests end in `Test` (run by surefire).
+- REST API integration tests live in agentgate-core (`web.*IT`) with the test-only `TestCallerSource` (caller from
+  `X-Test-*` headers, core test class path only). Real bearer tokens, scopes and HUMAN/AGENT mapping are tested in
+  agentgate-app (`TicketApiSecurityIT`).
 - **Test names follow `AG-XXX description`** (via `@DisplayName`) using IDs from the test catalogue when one exists for
   that behaviour. Do not invent catalogue IDs; if none exists, use a plain description.
 - MCP contract tests use the MCP Java SDK client over Streamable HTTP against the running app with test-issued JWTs.
