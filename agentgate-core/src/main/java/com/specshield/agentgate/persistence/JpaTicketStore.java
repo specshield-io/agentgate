@@ -1,11 +1,17 @@
 package com.specshield.agentgate.persistence;
 
+import com.specshield.agentgate.application.PageQuery;
+import com.specshield.agentgate.application.PageResult;
+import com.specshield.agentgate.application.TicketFilter;
 import com.specshield.agentgate.application.TicketStore;
 import com.specshield.agentgate.domain.Ticket;
 import com.specshield.agentgate.domain.TicketNumber;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
@@ -39,6 +45,53 @@ class JpaTicketStore implements TicketStore {
         return tickets.findByTenantIdOrderByNumberAsc(tenantId).stream()
                 .map(TicketEntity::toDomain)
                 .toList();
+    }
+
+    @Override
+    public PageResult<Ticket> search(UUID tenantId, TicketFilter filter, UUID requesterId, PageQuery page) {
+        SqlFilter where = where(tenantId, filter, requesterId);
+        long total = jdbc.sql("SELECT count(*) FROM tickets" + where.where())
+                .params(where.params())
+                .query(Long.class)
+                .single();
+        List<Ticket> items = total == 0 ? List.of() : load(tenantId, where, page.size(), page.offset());
+        return new PageResult<>(items, page.page(), page.size(), total);
+    }
+
+    @Override
+    public List<Ticket> export(UUID tenantId, TicketFilter filter, int limit) {
+        return load(tenantId, where(tenantId, filter, null), limit, 0);
+    }
+
+    private static SqlFilter where(UUID tenantId, TicketFilter filter, UUID requesterId) {
+        return new SqlFilter(tenantId)
+                .and(
+                        "status = :status",
+                        "status",
+                        filter.status() == null ? null : filter.status().name())
+                .and(
+                        "priority = :priority",
+                        "priority",
+                        filter.priority() == null ? null : filter.priority().name())
+                .and("requester_id = :requesterId", "requesterId", requesterId)
+                .and("search_vector @@ websearch_to_tsquery('english', :q)", "q", filter.text());
+    }
+
+    /** Ids by SQL (filters, full text, order, page), then the entities by id within the tenant, in that order. */
+    private List<Ticket> load(UUID tenantId, SqlFilter where, int limit, long offset) {
+        List<UUID> ids = jdbc.sql(
+                        "SELECT id FROM tickets" + where.where() + " ORDER BY number DESC LIMIT :limit OFFSET :offset")
+                .params(where.params())
+                .param("limit", limit)
+                .param("offset", offset)
+                .query(UUID.class)
+                .list();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Ticket> byId = tickets.findByTenantIdAndIdIn(tenantId, ids).stream()
+                .collect(Collectors.toMap(TicketEntity::id, TicketEntity::toDomain));
+        return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
     }
 
     /** One statement, so concurrent callers never get the same number. */

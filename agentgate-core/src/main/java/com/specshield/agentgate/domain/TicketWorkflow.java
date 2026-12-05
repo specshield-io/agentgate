@@ -101,7 +101,7 @@ public final class TicketWorkflow {
             Ticket ticket, Approval approval, String reason, Actor actor, Instant at, String correlationId) {
         checkDecision(ticket, approval, actor);
         if (reason == null || reason.isBlank()) {
-            throw new IllegalArgumentException("reason is required to reject");
+            throw new InvalidInputException("reason is required to reject");
         }
         Ticket changed =
                 ticket.withStatus(TicketStateMachine.next(ticket.status(), TicketCommand.REJECT_COMPLETION), at);
@@ -126,6 +126,31 @@ public final class TicketWorkflow {
                 changed, Optional.empty(), actor, AuditAction.TICKET_CANCELLED, ticket.summary(), at, correlationId);
     }
 
+    /**
+     * Adds a comment. Comments do not change the ticket; the audit event records that a comment was added (with the
+     * ticket's status), never its text.
+     */
+    public static CommentAdded comment(
+            Ticket ticket, UUID commentId, String body, Actor actor, Instant at, String correlationId) {
+        if (!TicketPolicy.canComment(actor, ticket)) {
+            throw new NotPermittedException("comment on ticket");
+        }
+        if (ticket.status().isFinal()) {
+            throw new TicketClosedException();
+        }
+        Comment comment = new Comment(commentId, ticket.tenantId(), ticket.id(), actor.ref(), body, at);
+        AuditEvent audit = new AuditEvent(
+                ticket.tenantId(),
+                actor.ref(),
+                AuditAction.COMMENT_ADDED,
+                ticket.id(),
+                ticket.summary(),
+                ticket.summary(),
+                correlationId,
+                at);
+        return new CommentAdded(comment, audit);
+    }
+
     private static void checkDecision(Ticket ticket, Approval approval, Actor actor) {
         if (!TicketPolicy.canDecideApproval(actor, approval)) {
             throw new NotPermittedException("decide approval");
@@ -134,7 +159,7 @@ public final class TicketWorkflow {
             throw new IllegalArgumentException("approval does not belong to this ticket");
         }
         if (approval.decision() != ApprovalDecision.PENDING) {
-            throw new IllegalStateException("approval already decided");
+            throw new ApprovalAlreadyDecidedException();
         }
     }
 

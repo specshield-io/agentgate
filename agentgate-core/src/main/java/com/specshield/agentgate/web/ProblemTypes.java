@@ -27,6 +27,16 @@ public final class ProblemTypes {
     public static final URI NOT_ACCEPTABLE = of("not-acceptable");
     public static final URI UNSUPPORTED_MEDIA_TYPE = of("unsupported-media-type");
     public static final URI CONFLICT = of("conflict");
+    /** The command is not allowed in the ticket's current status (or the ticket is closed). */
+    public static final URI INVALID_STATE = of("invalid-state");
+    /** The caller's copy of the ticket is outdated (optimistic locking). */
+    public static final URI STALE_VERSION = of("stale-version");
+
+    public static final URI ALREADY_DECIDED = of("already-decided");
+    public static final URI INVALID_IDEMPOTENCY_KEY = of("invalid-idempotency-key");
+    public static final URI IDEMPOTENCY_KEY_REUSE = of("idempotency-key-reuse");
+    public static final URI IDEMPOTENCY_IN_PROGRESS = of("idempotency-in-progress");
+    public static final URI PAYLOAD_TOO_LARGE = of("payload-too-large");
     public static final URI TOO_MANY_REQUESTS = of("too-many-requests");
     public static final URI INTERNAL_ERROR = of("internal-error");
     public static final URI HTTP_ERROR = of("http-error");

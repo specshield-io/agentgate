@@ -89,6 +89,10 @@ class TicketEntity {
         this.updatedAt = ticket.updatedAt();
     }
 
+    UUID id() {
+        return id;
+    }
+
     long version() {
         return version == null ? 0 : version;
     }

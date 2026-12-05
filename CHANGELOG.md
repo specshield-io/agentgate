@@ -11,6 +11,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- REST API (B2): ticket search with filters, PostgreSQL full-text search and paging (size clamped to 50); create,
+  get, assign, start, request completion, cancel; comments; approvals (list, approve, reject: human supervisors only);
+  audit trail search (supervisors); CSV export (staff and supervisors; RFC 4180, formula cells neutralised).
+  `Idempotency-Key` on ticket and comment creation, scoped to the caller. Optional `version` on commands: a stale one is
+  409. Problem types `invalid-state`, `stale-version`, `already-decided` and the idempotency types. `X-Correlation-Id`
+  echoed and stored on audit events.
+- Caller identity from the bearer token (`sub`, `tenant_id`, `client_id`); HUMAN only for configured first-party
+  clients, role from the directory ([ADR 0003](docs/adr/0003-caller-identity-and-actor-type.md)). Scopes per endpoint.
+- Flyway V3: full-text search column, `comments`, `idempotency_keys` (all with `tenant_id`).
+- Tests AG-I01 (RBAC matrix, 70 cases) to AG-I07, plus real-token security tests in agentgate-app.
 - Domain, tenancy and audit (B1): tenants, users (requester, staff, supervisor), technicians, tickets with per-tenant
   numbers (`FS-1001`), the ticket state machine, completion approvals that only a human supervisor can decide, and an
   audit event (with actor type and agent client id) for every change. Pure domain in `domain`, use cases in

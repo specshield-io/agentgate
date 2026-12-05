@@ -21,7 +21,8 @@ class RepositoryTenantScopeTest {
             TechnicianRepository.class,
             TicketRepository.class,
             ApprovalRepository.class,
-            AuditEventRepository.class);
+            AuditEventRepository.class,
+            CommentRepository.class);
 
     /** Writes carry the tenant inside the entity; anyTenantExists is the seed check. */
     static final List<String> NOT_QUERIES = List.of("save", "flush", "anyTenantExists");

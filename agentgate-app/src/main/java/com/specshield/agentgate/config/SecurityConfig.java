@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.config.Customizer;
@@ -32,6 +33,9 @@ import org.springframework.security.web.util.matcher.AnyRequestMatcher;
  *   <li>Every other path: 403.
  * </ul>
  *
+ * <p>Ticket endpoints need a scope: {@code tickets:read} to read, {@code tickets:write} to create, work, comment and
+ * cancel, {@code tickets:assign} to assign. Who the caller is comes from {@link JwtCallerSource}.
+ *
  * <p>Anonymous or invalid-token requests to a protected path get 401 with {@code WWW-Authenticate: Bearer}; a valid
  * token without the needed scope gets 403 ({@code insufficient_scope}). Both carry a problem+json body. Audience
  * binding (RFC 8707), Protected Resource Metadata (RFC 9728), per-tool scopes and the {@code Origin} check on
@@ -41,6 +45,10 @@ import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 public class SecurityConfig {
 
     public static final String MCP_ENDPOINT = "/mcp";
+
+    static final String READ = "SCOPE_tickets:read";
+    static final String WRITE = "SCOPE_tickets:write";
+    static final String ASSIGN = "SCOPE_tickets:assign";
 
     /** Only this origin may supply scripts, styles, images and API calls; nothing may frame the pages. */
     public static final String CONTENT_SECURITY_POLICY =
@@ -68,6 +76,24 @@ public class SecurityConfig {
                                 "/",
                                 "/index.html")
                         .permitAll()
+                        // Scopes per endpoint. Roles, tenant and HUMAN-only rules are checked by the application
+                        // services (TicketPolicy), the same for REST and MCP.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/tickets", "/api/v1/tickets/**")
+                        .hasAuthority(READ)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/approvals", "/api/v1/audit")
+                        .hasAuthority(READ)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/assign")
+                        .hasAuthority(ASSIGN)
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/tickets",
+                                "/api/v1/tickets/*/start",
+                                "/api/v1/tickets/*/request-completion",
+                                "/api/v1/tickets/*/cancel",
+                                "/api/v1/tickets/*/comments")
+                        .hasAuthority(WRITE)
+                        // Deliberately no scope grants a decision: only a HUMAN SUPERVISOR may decide
+                        // (ApprovalService).
                         .requestMatchers("/api/**", MCP_ENDPOINT, MCP_ENDPOINT + "/**")
                         .authenticated()
                         .anyRequest()

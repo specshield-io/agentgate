@@ -44,6 +44,26 @@ public final class TicketPolicy {
                 || (actor.role() == Role.REQUESTER && ticket.requesterId().equals(actor.userId()));
     }
 
+    /** Whoever may see the ticket may comment on it, people and agents alike. */
+    public static boolean canComment(Actor actor, Ticket ticket) {
+        return canView(actor, ticket);
+    }
+
+    /** Bulk export of the tenant's tickets: staff and supervisors. */
+    public static boolean canExport(Actor actor) {
+        return actor.role().worksTickets();
+    }
+
+    /** The audit trail of the tenant: supervisors. */
+    public static boolean canReadAudit(Actor actor) {
+        return actor.role() == Role.SUPERVISOR;
+    }
+
+    /** The approval queue: the people who can act on it, human supervisors. */
+    public static boolean canListApprovals(Actor actor) {
+        return actor.isHuman() && actor.role() == Role.SUPERVISOR;
+    }
+
     /** Only a HUMAN SUPERVISOR of the approval's tenant. An agent is refused whatever its role or scopes. */
     public static boolean canDecideApproval(Actor actor, Approval approval) {
         return actor.type().mayDecideApprovals()

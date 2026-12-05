@@ -77,6 +77,9 @@ springdoc:
     enabled: true
 
 agentgate:
+  security:
+    # OAuth clients that are first-party human interfaces. Tokens from any other client act as AGENT.
+    human-client-ids: ${AGENTGATE_HUMAN_CLIENT_IDS:agentgate-portal}
   demo:
     # Seed the synthetic demo data set (2 tenants, 40 tickets) when the database is empty.
     seed-on-startup: ${AGENTGATE_DEMO_SEED:true}

@@ -17,7 +17,7 @@ public record TicketNumber(long value) {
     public static TicketNumber parse(String text) {
         var matcher = text == null ? null : FORMAT.matcher(text);
         if (matcher == null || !matcher.matches()) {
-            throw new IllegalArgumentException("ticket number must look like FS-1042");
+            throw new InvalidInputException("ticket number must look like FS-1042");
         }
         return new TicketNumber(Long.parseLong(matcher.group(1)));
     }

@@ -35,7 +35,23 @@ class OpenApiDocIT {
                 given().get("/v3/api-docs").then().statusCode(200).extract().asString();
 
         Map<String, Object> paths = given().get("/v3/api-docs").path("paths");
-        assertThat(paths).containsOnlyKeys("/api/v1/meta");
+        assertThat(paths)
+                .containsOnlyKeys(
+                        "/api/v1/meta",
+                        "/api/v1/tickets",
+                        "/api/v1/tickets/{id}",
+                        "/api/v1/tickets/export.csv",
+                        "/api/v1/tickets/{id}/assign",
+                        "/api/v1/tickets/{id}/start",
+                        "/api/v1/tickets/{id}/request-completion",
+                        "/api/v1/tickets/{id}/cancel",
+                        "/api/v1/tickets/{id}/comments",
+                        "/api/v1/approvals",
+                        "/api/v1/approvals/{id}/approve",
+                        "/api/v1/approvals/{id}/reject",
+                        "/api/v1/audit");
+        // The caller comes from the token: no operation documents an "actor" parameter.
+        assertThat(document).doesNotContain("\"name\" : \"actor\"");
         assertThat(document).contains("application/problem+json").contains("\"url\" : \"/\"");
 
         String output = System.getProperty("agentgate.openapi.output");

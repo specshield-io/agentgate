@@ -47,6 +47,27 @@ final class TestTokens {
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
+    /** A token for a user of a tenant, issued to {@code clientId} (claims as described in JwtCallerSource). */
+    String userToken(String tenantId, String userId, String clientId, List<String> scopes) {
+        Instant now = Instant.now();
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .issuer(ISSUER)
+                .subject(userId)
+                .audience(List.of("agentgate-test"))
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(600))
+                .claim("scope", String.join(" ", scopes));
+        if (tenantId != null) {
+            claims.claim("tenant_id", tenantId);
+        }
+        if (clientId != null) {
+            claims.claim("client_id", clientId);
+        }
+        JwsHeader header =
+                JwsHeader.with(SignatureAlgorithm.RS256).keyId(key.getKeyID()).build();
+        return encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
+    }
+
     String validToken() {
         Instant now = Instant.now();
         return token(ISSUER, now, now.plusSeconds(600), List.of("tickets:read"));
