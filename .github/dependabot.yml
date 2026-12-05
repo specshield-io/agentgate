@@ -22,11 +22,18 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "org.springdoc:*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # REST Assured majors change the Groovy and Jackson lines underneath; move deliberately, not by bot.
+      - dependency-name: "io.rest-assured:*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
+    groups:
+      # init, analyze and upload-sarif must move together; one PR instead of three.
+      codeql-action:
+        patterns: ["github/codeql-action*"]
 
   - package-ecosystem: docker
     directory: "/"
