@@ -2,6 +2,7 @@ package com.specshield.agentgate;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.specshield.agentgate.application.ApprovalService;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -95,6 +96,40 @@ class ArchitectureTest {
                 .dependOnClassesThat()
                 .resideInAPackage(ROOT + ".persistence..")
                 .because("controllers go through the application layer, never repositories (AGENTS.md)")
+                .check(productionClasses);
+    }
+
+    @Test
+    @DisplayName("agent-facing modules never reach ApprovalService (only a human supervisor decides)")
+    void agentsCannotReachApprovalDecisions() {
+        noClasses()
+                .that()
+                .resideInAnyPackage(ROOT + ".mcp..", ROOT + ".playground..")
+                .should()
+                .dependOnClassesThat()
+                .areAssignableTo(ApprovalService.class)
+                .because("no tool may approve or close (AGENTS.md, section 2)")
+                .allowEmptyShould(true)
+                .check(productionClasses);
+    }
+
+    @Test
+    @DisplayName("repositories never inherit unscoped CRUD methods (every query takes a tenant id)")
+    void repositoriesAreTenantScoped() {
+        noClasses()
+                .that()
+                .resideInAPackage(ROOT + ".persistence..")
+                .should()
+                .beAssignableTo(org.springframework.data.repository.CrudRepository.class)
+                .orShould()
+                .beAssignableTo(org.springframework.data.repository.ListCrudRepository.class)
+                .orShould()
+                .beAssignableTo(org.springframework.data.repository.PagingAndSortingRepository.class)
+                .orShould()
+                .beAssignableTo(org.springframework.data.jpa.repository.JpaRepository.class)
+                .orShould()
+                .beAssignableTo(org.springframework.data.repository.query.QueryByExampleExecutor.class)
+                .because("findAll or findById would bypass row-level tenant filtering (AGENTS.md, rule 5)")
                 .check(productionClasses);
     }
 }

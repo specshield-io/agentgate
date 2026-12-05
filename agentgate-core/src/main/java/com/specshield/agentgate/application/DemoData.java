@@ -1,0 +1,223 @@
+package com.specshield.agentgate.application;
+
+import com.specshield.agentgate.domain.Actor;
+import com.specshield.agentgate.domain.Approval;
+import com.specshield.agentgate.domain.NewTicket;
+import com.specshield.agentgate.domain.Priority;
+import com.specshield.agentgate.domain.Role;
+import com.specshield.agentgate.domain.Technician;
+import com.specshield.agentgate.domain.Tenant;
+import com.specshield.agentgate.domain.Ticket;
+import com.specshield.agentgate.domain.TicketChange;
+import com.specshield.agentgate.domain.TicketStatus;
+import com.specshield.agentgate.domain.TicketWorkflow;
+import com.specshield.agentgate.domain.User;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The synthetic demo data set: 2 tenants, 3 users per tenant (requester, staff, supervisor), 4 technicians per tenant
+ * and 20 tickets per tenant in every status. Ids are fixed (name-based UUIDs), so the authorization server's demo
+ * personas (B3) can refer to the same users.
+ *
+ * <p>Every ticket is built through {@link TicketWorkflow}, so the seed obeys the same rules as live traffic: closed
+ * tickets have an approval decided by a human supervisor, and every change has its audit event. Some steps are taken
+ * by an agent (client {@value #DEMO_AGENT_CLIENT}) so the audit log shows both actor types.
+ */
+@Service
+public class DemoData {
+
+    public static final String DEMO_AGENT_CLIENT = "agentgate-playground";
+    static final String CORRELATION_ID = "demo-seed";
+
+    public static final UUID TENANT_CEDAR = id("tenant:cedar-ridge");
+    public static final UUID TENANT_BLUEWATER = id("tenant:bluewater");
+
+    private static final Logger log = LoggerFactory.getLogger(DemoData.class);
+
+    /** Statuses of the 20 tickets of each tenant, in number order. */
+    private static final List<TicketStatus> PLAN = List.of(
+            TicketStatus.NEW,
+            TicketStatus.NEW,
+            TicketStatus.NEW,
+            TicketStatus.NEW,
+            TicketStatus.NEW,
+            TicketStatus.ASSIGNED,
+            TicketStatus.ASSIGNED,
+            TicketStatus.ASSIGNED,
+            TicketStatus.ASSIGNED,
+            TicketStatus.IN_PROGRESS,
+            TicketStatus.IN_PROGRESS,
+            TicketStatus.IN_PROGRESS,
+            TicketStatus.IN_PROGRESS,
+            TicketStatus.COMPLETION_REQUESTED,
+            TicketStatus.COMPLETION_REQUESTED,
+            TicketStatus.COMPLETION_REQUESTED,
+            TicketStatus.CLOSED,
+            TicketStatus.CLOSED,
+            TicketStatus.CLOSED,
+            TicketStatus.CANCELLED);
+
+    private static final List<String> TITLES = List.of(
+            "No heat in upstairs bedrooms",
+            "Kitchen sink draining slowly",
+            "Breaker trips when dryer runs",
+            "Water heater pilot keeps going out",
+            "Garage door opener not responding",
+            "AC unit making rattling noise",
+            "Bathroom fan not venting",
+            "Outdoor faucet leaking",
+            "Dishwasher not draining",
+            "Smoke detector chirping",
+            "Thermostat reads wrong temperature",
+            "Toilet runs constantly",
+            "Flickering lights in hallway",
+            "Furnace filter replacement",
+            "Sump pump inspection",
+            "Ceiling stain after rain",
+            "Refrigerator not cooling",
+            "GFCI outlet will not reset",
+            "Annual HVAC maintenance visit",
+            "Window AC install request");
+
+    private static final List<Set<String>> SKILLS =
+            List.of(Set.of("hvac"), Set.of("plumbing"), Set.of("electrical"), Set.of("appliances", "hvac"));
+    private static final List<String> REGIONS = List.of("north", "south", "east", "west");
+
+    private final Directory directory;
+    private final TicketStore tickets;
+    private final ApprovalStore approvals;
+    private final AuditLog audit;
+    private final Clock clock;
+
+    public DemoData(Directory directory, TicketStore tickets, ApprovalStore approvals, AuditLog audit, Clock clock) {
+        this.directory = directory;
+        this.tickets = tickets;
+        this.approvals = approvals;
+        this.audit = audit;
+        this.clock = clock;
+    }
+
+    /** Name-based id of a demo record, stable across runs. */
+    public static UUID id(String name) {
+        return UUID.nameUUIDFromBytes(("agentgate-demo:" + name).getBytes(StandardCharsets.UTF_8));
+    }
+
+    public static UUID requester(UUID tenantId) {
+        return id("user:requester:" + tenantId);
+    }
+
+    public static UUID staff(UUID tenantId) {
+        return id("user:staff:" + tenantId);
+    }
+
+    public static UUID supervisor(UUID tenantId) {
+        return id("user:supervisor:" + tenantId);
+    }
+
+    /** Seeds the data set unless any tenant exists. Returns whether it seeded. */
+    @Transactional
+    public boolean seedIfEmpty() {
+        if (directory.hasTenants()) {
+            return false;
+        }
+        Instant start = clock.instant().minus(Duration.ofDays(30));
+        seedTenant(new Tenant(TENANT_CEDAR, "Cedar Ridge Home Services (demo)"), "Cedar", start);
+        seedTenant(new Tenant(TENANT_BLUEWATER, "Bluewater Facility Care (demo)"), "Bluewater", start);
+        log.info("demo data seeded: 2 tenants, 6 users, 8 technicians, 40 tickets");
+        return true;
+    }
+
+    private void seedTenant(Tenant tenant, String label, Instant start) {
+        UUID t = tenant.id();
+        directory.save(tenant);
+        directory.save(new User(requester(t), t, "Riley Requester (" + label + ")", Role.REQUESTER));
+        directory.save(new User(staff(t), t, "Sam Staff (" + label + ")", Role.STAFF));
+        directory.save(new User(supervisor(t), t, "Pat Supervisor (" + label + ")", Role.SUPERVISOR));
+        for (int i = 0; i < 4; i++) {
+            directory.save(new Technician(
+                    id("technician:" + i + ":" + t),
+                    t,
+                    "Synthetic Technician " + (char) ('A' + i) + " (" + label + ")",
+                    SKILLS.get(i),
+                    REGIONS.get(i)));
+        }
+
+        Actor requester = Actor.human(t, requester(t), Role.REQUESTER);
+        Actor staff = Actor.human(t, staff(t), Role.STAFF);
+        Actor supervisor = Actor.human(t, supervisor(t), Role.SUPERVISOR);
+        Actor agent = Actor.agent(
+                t, staff(t), Role.STAFF, DEMO_AGENT_CLIENT, Set.of("tickets:read", "tickets:write", "tickets:assign"));
+
+        for (int i = 0; i < PLAN.size(); i++) {
+            Instant at = start.plus(Duration.ofHours(30L * i));
+            boolean byAgent = i % 3 == 1;
+            Actor creator = byAgent ? agent : requester;
+            Actor worker = byAgent ? agent : staff;
+            Technician technician = directory
+                    .technician(t, id("technician:" + (i % 4) + ":" + t))
+                    .orElseThrow();
+            NewTicket input = new NewTicket(
+                    TITLES.get(i),
+                    "Synthetic demo ticket. No real customer or address.",
+                    Priority.values()[i % Priority.values().length],
+                    (100 + i) + " Example Avenue, Demo City, ZZ 00000");
+
+            Ticket ticket = store(TicketWorkflow.create(
+                    id("ticket:" + i + ":" + t), tickets.nextNumber(t), input, creator, at, CORRELATION_ID));
+            TicketStatus target = PLAN.get(i);
+            if (target == TicketStatus.CANCELLED) {
+                store(TicketWorkflow.cancel(
+                        ticket, "Duplicate request", supervisor, at.plusSeconds(600), CORRELATION_ID));
+                continue;
+            }
+            if (target == TicketStatus.NEW) {
+                continue;
+            }
+            ticket = store(TicketWorkflow.assign(ticket, technician, worker, at.plusSeconds(3_600), CORRELATION_ID));
+            if (target == TicketStatus.ASSIGNED) {
+                continue;
+            }
+            ticket = store(TicketWorkflow.start(ticket, worker, at.plusSeconds(7_200), CORRELATION_ID));
+            if (target == TicketStatus.IN_PROGRESS) {
+                continue;
+            }
+            TicketChange requested = TicketWorkflow.requestCompletion(
+                    ticket,
+                    id("approval:" + i + ":" + t),
+                    "Work completed on site. Synthetic note.",
+                    worker,
+                    at.plusSeconds(10_800),
+                    CORRELATION_ID);
+            ticket = store(requested);
+            if (target == TicketStatus.CLOSED) {
+                store(TicketWorkflow.approveCompletion(
+                        ticket,
+                        requested.approval().orElseThrow(),
+                        supervisor,
+                        at.plusSeconds(14_400),
+                        CORRELATION_ID));
+            }
+        }
+    }
+
+    private Ticket store(TicketChange change) {
+        Ticket saved = tickets.save(change.ticket());
+        change.approval().ifPresent(this::saveApproval);
+        audit.append(change.audit());
+        return saved;
+    }
+
+    private void saveApproval(Approval approval) {
+        approvals.save(approval);
+    }
+}

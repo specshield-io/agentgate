@@ -77,6 +77,9 @@ springdoc:
     enabled: true
 
 agentgate:
+  demo:
+    # Seed the synthetic demo data set (2 tenants, 40 tickets) when the database is empty.
+    seed-on-startup: ${AGENTGATE_DEMO_SEED:true}
   # Set by the image build (Dockerfile ARG GIT_SHA); reported by GET /api/v1/meta.
   git-sha: ${AGENTGATE_GIT_SHA:unknown}
 
@@ -90,6 +93,11 @@ spring:
     url: ${AGENTGATE_DB_URL}
     username: ${AGENTGATE_DB_USER}
     password: ${AGENTGATE_DB_PASSWORD}
+  flyway:
+    # Migrations run as the schema owner; the application role above has no UPDATE, DELETE or TRUNCATE on
+    # audit_events (docs/adr/0002-tenant-isolation-and-append-only-audit.md).
+    user: ${AGENTGATE_DB_MIGRATION_USER}
+    password: ${AGENTGATE_DB_MIGRATION_PASSWORD}
   security:
     oauth2:
       resourceserver:
