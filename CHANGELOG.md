@@ -7,10 +7,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `AGENTGATE_PUBLIC_URL` (app and auth server) defines the two resources; tokens without the right audience are now
+  rejected. Client-credentials token requests must send `resource`. The auth server's clients moved from
+  `spring.security.oauth2.authorizationserver.client.*` to `agentgate.auth.*`.
 - Dependabot: no major updates for REST Assured; CodeQL action updates grouped into one PR.
 
 ### Added
 
+- Authentication and authorization (B3), [ADR 0004](docs/adr/0004-oauth-resources-and-mcp-client-registration.md):
+  - Authorization server: authorization code + PKCE (S256) for the portal and MCP clients, client credentials for the
+    playground; RFC 8707 resource indicators required (token `aud` = the requested resource, `invalid_target`
+    otherwise); RS256 JWTs of 10 minutes signed with daily rotating keys; rotating refresh tokens ending 8 hours after
+    sign-in; MCP client registration by Client ID Metadata Documents (SSRF-guarded fetch) and open Dynamic Client
+    Registration; plain-English consent screen; demo login page with six personas (bcrypt).
+  - Resource server: audience must equal `<public URL>/mcp` or `<public URL>/api` exactly (no passthrough); RS256 only;
+    Protected Resource Metadata (RFC 9728); `WWW-Authenticate` with `resource_metadata` and `scope`; 403
+    `insufficient_scope` names the scope; `Origin` allowlist on `/mcp`; CORS for browser MCP clients.
+  - Tests AG-S01 to AG-S08, plus registration, refresh rotation, key rotation, SSRF guard and persona id contract tests.
 - REST API (B2): ticket search with filters, PostgreSQL full-text search and paging (size clamped to 50); create,
   get, assign, start, request completion, cancel; comments; approvals (list, approve, reject: human supervisors only);
   audit trail search (supervisors); CSV export (staff and supervisors; RFC 4180, formula cells neutralised).

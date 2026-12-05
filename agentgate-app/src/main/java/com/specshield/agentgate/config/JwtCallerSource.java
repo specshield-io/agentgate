@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>The role is not read from the token: it comes from the directory. A token without a tenant user (for example a
  * client-credentials token) yields no caller, and the ticket API answers 403. The authorization server issues these
- * claims from B3.
+ * claims (auth-server: AccessTokenCustomizer).
  */
 @Component
 @EnableConfigurationProperties(JwtCallerSource.Properties.class)

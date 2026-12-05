@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Allow access? · AgentGate demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; color: #1d1d1f; }
+    .banner { background: #fff4d6; border: 1px solid #e8c766; padding: .5rem 1rem; border-radius: 6px; }
+    .warn { background: #fde8e8; border: 1px solid #e0a0a0; padding: .5rem 1rem; border-radius: 6px; }
+    .never { background: #eef5ff; border: 1px solid #a9c4ef; padding: .5rem 1rem; border-radius: 6px; }
+    li { margin: .4rem 0; }
+    code { background: #f2f2f2; padding: 0 .25rem; border-radius: 3px; word-break: break-all; }
+  </style>
+</head>
+<body>
+<p class="banner">AgentGate demo by SpecShield Labs. Synthetic data only.</p>
+<h1>Allow <span th:text="${clientName}">the app</span> to use AgentGate for you?</h1>
+<p>Signed in as <strong th:text="${username}">user</strong><span th:if="${persona != null}"
+   th:text="' (' + ${persona.role()} + ', ' + ${persona.tenantName()} + ')'"></span>.</p>
+<p>The app identifies itself as <code th:text="${clientId}">client</code><span th:if="${metadataDocument}">
+  (a client metadata document at that address)</span>. After you decide, you go back to:
+  <strong th:each="h, s : ${redirectHosts}" th:text="${h} + (${s.last} ? '' : ', ')">host</strong>.</p>
+<p class="warn" th:if="${loopbackOnly}">This app only returns to your own computer (<code>localhost</code>). Allow it only
+  if you started it yourself.</p>
+
+<form method="post" th:action="@{/oauth2/authorize}">
+  <input type="hidden" name="client_id" th:value="${clientId}">
+  <input type="hidden" name="state" th:value="${state}">
+  <p>It asks to:</p>
+  <ul>
+    <li th:each="s : ${scopes}">
+      <label><input type="checkbox" name="scope" th:value="${s.value()}" checked>
+        <span th:text="${s.description()}">description</span></label>
+      <small th:if="${s.alreadyGranted()}"> (allowed before)</small>
+    </li>
+  </ul>
+  <p class="never">It can never approve or close tickets, delete anything or change who may do what: only a human
+    supervisor can, in the AgentGate portal. Everything it does is recorded in the audit trail as an AI agent.</p>
+  <p><button type="submit" id="allow">Allow</button></p>
+</form>
+<form method="post" th:action="@{/oauth2/authorize}">
+  <input type="hidden" name="client_id" th:value="${clientId}">
+  <input type="hidden" name="state" th:value="${state}">
+  <p><button type="submit" id="deny">Deny</button></p>
+</form>
+</body>
+</html>

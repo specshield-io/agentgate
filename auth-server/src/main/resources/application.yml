@@ -18,22 +18,31 @@ spring:
       authorizationserver:
         # The iss claim of every token and the base of the metadata documents. Must be the URL clients use.
         issuer: ${AGENTGATE_AUTH_ISSUER:http://localhost:9000}
-        client:
-          # The playground backend (B7) asks for tokens on its own behalf. Its secret is a {bcrypt} hash in prod.
-          playground:
-            registration:
-              client-id: agentgate-playground
-              client-secret: ${AGENTGATE_PLAYGROUND_CLIENT_SECRET:{noop}local-only-playground-secret-0001}
-              client-authentication-methods:
-                - client_secret_basic
-              authorization-grant-types:
-                - client_credentials
-              scopes:
-                - tickets:read
-                - tickets:write
-                - tickets:assign
-            token:
-              access-token-time-to-live: 10m
+
+agentgate:
+  auth:
+    # The protected resources (RFC 8707). Must equal what the resource server expects as audience.
+    resources:
+      mcp: ${AGENTGATE_PUBLIC_URL:http://127.0.0.1:8080}/mcp
+      api: ${AGENTGATE_PUBLIC_URL:http://127.0.0.1:8080}/api
+    # Demo only: every persona's password, shown on the login page. Not a secret.
+    demo-password: ${AGENTGATE_DEMO_PASSWORD:demo-only-password}
+    # The playground backend's secret; a {bcrypt} hash in prod.
+    playground-client-secret: ${AGENTGATE_PLAYGROUND_CLIENT_SECRET:{noop}local-only-playground-secret-0001}
+    portal-redirect-uris: ${AGENTGATE_PORTAL_REDIRECT_URIS:${AGENTGATE_PUBLIC_URL:http://127.0.0.1:8080}/callback}
+    access-token-ttl: 10m
+    refresh-token-ttl: 8h
+    keys:
+      rotation: ${AGENTGATE_KEY_ROTATION:24h}
+      retention: 1h
+    dynamic-clients:
+      enabled: true
+      max: 500
+    client-metadata-documents:
+      enabled: true
+      cache-ttl: 10m
+      timeout: 5s
+      max-bytes: 5120
 
 management:
   endpoints:
@@ -55,10 +64,14 @@ spring:
       authorizationserver:
         # No defaults: the server must fail fast if these are missing.
         issuer: ${AGENTGATE_AUTH_ISSUER}
-        client:
-          playground:
-            registration:
-              client-secret: ${AGENTGATE_PLAYGROUND_CLIENT_SECRET}
+agentgate:
+  auth:
+    resources:
+      mcp: ${AGENTGATE_PUBLIC_URL}/mcp
+      api: ${AGENTGATE_PUBLIC_URL}/api
+    demo-password: ${AGENTGATE_DEMO_PASSWORD}
+    playground-client-secret: ${AGENTGATE_PLAYGROUND_CLIENT_SECRET}
+    portal-redirect-uris: ${AGENTGATE_PORTAL_REDIRECT_URIS:${AGENTGATE_PUBLIC_URL}/callback}
 logging:
   structured:
     format:

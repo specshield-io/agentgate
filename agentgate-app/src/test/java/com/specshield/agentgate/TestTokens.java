@@ -4,18 +4,24 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
 
 /** Signs test tokens with a throwaway RSA key and publishes the matching JWK set (served by WireMock). */
 final class TestTokens {
 
     static final String ISSUER = "http://test-issuer.invalid";
+    static final String PUBLIC_URL = "https://agentgate.test.invalid";
+    static final String MCP = PUBLIC_URL + "/mcp";
+    static final String API = PUBLIC_URL + "/api";
 
     private final RSAKey key;
     private final NimbusJwtEncoder encoder;
@@ -29,31 +35,45 @@ final class TestTokens {
         this.encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key)));
     }
 
+    /** The resource-server settings every app IT uses: issuer, JWK set at {@code jwksBaseUrl}, public URL. */
+    static void register(DynamicPropertyRegistry registry, java.util.function.Supplier<String> jwksBaseUrl) {
+        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> ISSUER);
+        registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", () -> jwksBaseUrl.get() + "/oauth2/jwks");
+        registry.add("agentgate.security.public-url", () -> PUBLIC_URL);
+    }
+
     String jwkSetJson() {
         return new JWKSet(key.toPublicJWK()).toString();
     }
 
-    String token(String issuer, Instant issuedAt, Instant expiresAt, List<String> scopes) {
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+    String token(String issuer, Instant issuedAt, Instant expiresAt, List<String> scopes, List<String> audience) {
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(issuer)
                 .subject("synthetic-agent-client")
-                .audience(List.of("agentgate-test"))
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
-                .claim("scope", String.join(" ", scopes))
-                .build();
-        JwsHeader header =
-                JwsHeader.with(SignatureAlgorithm.RS256).keyId(key.getKeyID()).build();
-        return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+                .claim("scope", String.join(" ", scopes));
+        if (!audience.isEmpty()) {
+            claims.audience(audience);
+        }
+        return sign(claims.build());
     }
 
-    /** A token for a user of a tenant, issued to {@code clientId} (claims as described in JwtCallerSource). */
+    String token(String issuer, Instant issuedAt, Instant expiresAt, List<String> scopes) {
+        return token(issuer, issuedAt, expiresAt, scopes, List.of(MCP));
+    }
+
+    /** A token for a user of a tenant, issued to {@code clientId} for the REST API (claims as in JwtCallerSource). */
     String userToken(String tenantId, String userId, String clientId, List<String> scopes) {
+        return userToken(tenantId, userId, clientId, scopes, API);
+    }
+
+    String userToken(String tenantId, String userId, String clientId, List<String> scopes, String audience) {
         Instant now = Instant.now();
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(ISSUER)
                 .subject(userId)
-                .audience(List.of("agentgate-test"))
+                .audience(List.of(audience))
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(600))
                 .claim("scope", String.join(" ", scopes));
@@ -63,13 +83,29 @@ final class TestTokens {
         if (clientId != null) {
             claims.claim("client_id", clientId);
         }
-        JwsHeader header =
-                JwsHeader.with(SignatureAlgorithm.RS256).keyId(key.getKeyID()).build();
-        return encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
+        return sign(claims.build());
     }
 
-    String validToken() {
+    /** An unexpired tickets:read token for {@code audience}, without a tenant user. */
+    String validToken(String audience) {
         Instant now = Instant.now();
-        return token(ISSUER, now, now.plusSeconds(600), List.of("tickets:read"));
+        return token(ISSUER, now, now.plusSeconds(600), List.of("tickets:read"), List.of(audience));
+    }
+
+    /** The same claims as a valid MCP token, but unsigned ({@code alg: none}). */
+    static String unsignedToken() {
+        Base64.Encoder b64 = Base64.getUrlEncoder().withoutPadding();
+        long now = Instant.now().getEpochSecond();
+        String header = b64.encodeToString("{\"alg\":\"none\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
+        String claims = b64.encodeToString(("{\"iss\":\"" + ISSUER + "\",\"sub\":\"x\",\"aud\":\"" + MCP + "\",\"iat\":"
+                        + now + ",\"exp\":" + (now + 600) + ",\"scope\":\"tickets:read\"}")
+                .getBytes(StandardCharsets.UTF_8));
+        return header + "." + claims + ".";
+    }
+
+    private String sign(JwtClaimsSet claims) {
+        JwsHeader header =
+                JwsHeader.with(SignatureAlgorithm.RS256).keyId(key.getKeyID()).build();
+        return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 }

@@ -123,11 +123,16 @@ MCP tool errors are tool results with `isError: true` and a short, helpful messa
 
 - Access rules for the app live in `config.SecurityConfig` (agentgate-app) only: public paths are listed explicitly,
   `/api/**` and `/mcp` need a bearer JWT, everything else is denied. A new endpoint is denied until you add it there.
-- Tokens are validated for signature, expiry, issuer and (from B3) audience equal to the requested resource. Agents
-  never get an approval-decision scope; that scope does not exist for OAuth clients.
-- The authorization server's configuration lives in `auth.config.AuthServerSecurityConfig` and
-  `spring.security.oauth2.authorizationserver.*`. Client secrets are `{bcrypt}` hashes from the environment in prod;
-  never commit a real secret or hash.
+- Tokens are validated for RS256 signature, expiry, issuer and an audience of exactly the resource: `<public URL>/mcp`
+  for `/mcp`, `<public URL>/api` for `/api/**` (RFC 8707). A token for one resource is rejected by the other. Agents
+  never get an approval-decision scope; that scope does not exist for OAuth clients. Which scope each path needs is
+  `config.ScopeRules` (one table for the access rules and the `WWW-Authenticate` challenges).
+- `/mcp` refuses browser requests from origins outside `agentgate.security.allowed-origins` (`config.McpOriginFilter`,
+  403 before authentication). Protected Resource Metadata (RFC 9728) is served at
+  `/.well-known/oauth-protected-resource[/mcp|/api]`. See [ADR 0004](docs/adr/0004-oauth-resources-and-mcp-client-registration.md).
+- The authorization server's configuration lives in `auth.config.AuthServerSecurityConfig` and `agentgate.auth.*`
+  (`auth.config.AuthProperties`); clients and their policy in `auth.clients`, token shaping in `auth.tokens`. Client
+  secrets are `{bcrypt}` hashes from the environment in prod; never commit a real secret or hash.
 - Public and agent endpoints are rate limited (bucket4j). The demo reset runs only under a ShedLock lock.
 - The Anthropic API key comes from the environment only (`agentgate.playground.api-key`), never from a file in the
   repository, a log line or a response.
@@ -166,7 +171,7 @@ Requires JDK 25 (`JAVA_HOME` must point at it) and Docker (for Testcontainers an
 | `./mvnw verify` | Compile, format check (Spotless), unit + integration tests, coverage gates, SBOMs, `docs/openapi.json` |
 | `./mvnw spotless:apply` | Format the code (palantir-java-format) |
 | `./mvnw -pl agentgate-app -am verify` | One application and the modules it needs |
-| `docker compose up --build` | PostgreSQL 17, the app on http://localhost:8080 and the auth server on http://localhost:9000 |
+| `docker compose up --build` | PostgreSQL 17, the app on http://127.0.0.1:8080 and the auth server on http://localhost:9000 |
 | `scripts/fresh-clone-check.sh` | Quick start from a clean state: compose up, healthy within the budget, token + MCP smoke, tear down |
 | `docker run --rm -v "$PWD:/input:ro" -w /input lycheeverse/lychee:0.24.2 --config lychee.toml './**/*.md'` | Link and anchor check of all Markdown, as CI's `link-check` |
 
