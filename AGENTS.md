@@ -70,14 +70,22 @@ Package root `com.specshield.agentgate`:
 4. **Controllers never call repositories.** `web` must not depend on `persistence`; go through `application`.
    `application` depends on ports, not on `web`, `persistence` or `mcp`.
 5. **Every table has `tenant_id`, and every repository query takes a tenant id.** A cross-tenant read answers 404, not
-   403 (no enumeration).
+   403 (no enumeration). Repositories extend the bare `Repository` interface (never `CrudRepository`/`JpaRepository`),
+   and query methods start `findByTenantId...` (`RepositoryTenantScopeTest`, ArchUnit). Rows refer to each other through
+   composite `(tenant_id, id)` foreign keys. See [ADR 0002](docs/adr/0002-tenant-isolation-and-append-only-audit.md).
+   The services take the tenant from the authenticated actor, never from request input.
 6. **All times are UTC `java.time.Instant`.** No `LocalDateTime`, `Date` or zone-less timestamps in the domain, API or
    database (`timestamptz`). Hibernate is configured with `jdbc.time_zone=UTC`.
 7. **Inject `java.time.Clock` everywhere time matters.** Never call `Instant.now()` / `System.currentTimeMillis()`
    without a `Clock` in production code. The production bean is `Clock.systemUTC()` (`config.ClockConfig`); tests use
    `Clock.fixed(...)` or a mutable test clock.
 8. Schema changes are forward-only Flyway migrations in `agentgate-core/src/main/resources/db/migration`
-   (`V<n>__description.sql`). Hibernate only validates (`ddl-auto: validate`). The audit tables are append-only.
+   (`V<n>__description.sql`). Hibernate only validates (`ddl-auto: validate`). The audit tables are append-only: a
+   trigger refuses `UPDATE`/`DELETE`, and in prod the app role has no such grant (ADR 0002).
+9. **State changes go through `domain.TicketWorkflow`.** It applies `TicketPolicy` and the state machine and returns the
+   new ticket, any approval and the audit event; the application service stores all three in one transaction. Approval
+   decisions live in `application.ApprovalService`, which `mcp` and `playground` must not depend on (ArchUnit). Audit
+   summaries carry status and assignment only, never user-written text.
 
 ## 5. Error format
 

@@ -10,10 +10,12 @@ anything: a human supervisor decides.
 
 ## Status
 
-This is the **repository bootstrap (B0)**. What exists today:
+Built so far: the **repository bootstrap (B0)** and **domain, tenancy and audit (B1)**. What exists today:
 
 | Area | State |
 |---|---|
+| Domain | Tickets (`FS-1001`...), state machine NEW → ASSIGNED → IN_PROGRESS → COMPLETION_REQUESTED → CLOSED (or CANCELLED), completion approvals decided only by a human supervisor, audit event per change |
+| Data | PostgreSQL 17 via Flyway; `tenant_id` on every table, tenant-scoped repositories, append-only audit ([ADR 0002](docs/adr/0002-tenant-isolation-and-append-only-audit.md)); synthetic demo seed of 2 tenants and 40 tickets |
 | Build | Maven multi-module, Java 25, Spring Boot 4.1.3, `./mvnw verify` with unit, integration and architecture tests |
 | REST API | `GET /api/v1/meta`; RFC 9457 problem+json for every error; OpenAPI at `/v3/api-docs` ([docs/openapi.json](docs/openapi.json)) |
 | Security | Deny by default; bearer JWT (signature, expiry, issuer) on `/api/**` and `/mcp` |
@@ -22,7 +24,7 @@ This is the **repository bootstrap (B0)**. What exists today:
 | Playground | Anthropic client wiring only, off by default |
 | Portal | Placeholder page only |
 
-Not built yet, in order: domain and tenancy (B1), the REST API for tickets (B2), audience-bound tokens, Protected
+Not built yet, in order: the REST API for tickets (B2), audience-bound tokens, Protected
 Resource Metadata and the `Origin` check (B3), MCP tools (B4), guardrails (B5), the portal (B6), the playground (B7) and
 evals (B8). Until B3, the app accepts any unexpired token from its issuer: audience binding is not in place yet.
 
