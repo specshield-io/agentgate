@@ -30,6 +30,8 @@ final class OAuthBrowser {
     private static final Pattern CSRF =
             Pattern.compile("name=\"_csrf\"\\s+value=\"([^\"]+)\"|value=\"([^\"]+)\"\\s+name=\"_csrf\"");
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     final String base;
     private final HttpClient http;
 
@@ -123,7 +125,7 @@ final class OAuthBrowser {
 
     static String verifier() {
         byte[] bytes = new byte[32];
-        new SecureRandom().nextBytes(bytes);
+        RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 

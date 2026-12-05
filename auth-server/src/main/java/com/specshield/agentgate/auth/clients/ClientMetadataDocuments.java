@@ -123,7 +123,7 @@ public class ClientMetadataDocuments {
         } catch (java.io.IOException | RuntimeException e) {
             log.warn(
                     "client metadata document from host {} rejected: {}",
-                    URI.create(clientId).getHost(),
+                    loggable(URI.create(clientId).getHost()),
                     e.getClass().getSimpleName());
             return new Cached(Optional.empty(), now.plus(MIN_TTL));
         }
@@ -186,6 +186,12 @@ public class ClientMetadataDocuments {
         } catch (java.net.URISyntaxException e) {
             return false;
         }
+    }
+
+    /** A host name safe to log: only letters, digits, dots and hyphens, at most 100 characters. */
+    static String loggable(String host) {
+        String safe = host == null ? "" : host.replaceAll("[^A-Za-z0-9.-]", "?");
+        return safe.length() > 100 ? safe.substring(0, 100) : safe;
     }
 
     static boolean isLoopback(String host) {

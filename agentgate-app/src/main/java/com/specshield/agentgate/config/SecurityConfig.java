@@ -29,7 +29,9 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.header.writers.CrossOriginOpenerPolicyHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
@@ -119,10 +121,9 @@ public class SecurityConfig {
                                 audienceBoundAuthentication(properties, issuer, jwkSetUri))
                         .protectedResourceMetadata(metadata -> metadata.protectedResourceMetadataCustomizer(
                                 builder -> builder.claims(claims -> resourceMetadata(claims, properties, issuer))))
-                        .authenticationEntryPoint(challenges::unauthorized)
-                        .accessDeniedHandler(challenges::forbidden))
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(challenges::unauthorized)
-                        .accessDeniedHandler(challenges::forbidden))
+                        .authenticationEntryPoint(challenges)
+                        .accessDeniedHandler(challenges))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(challenges).accessDeniedHandler(challenges))
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
                 .headers(headers -> headers
@@ -218,7 +219,7 @@ public class SecurityConfig {
     }
 
     /** 401 and 403 responses: a bearer challenge as the MCP authorization spec asks, plus problem+json. */
-    static final class Challenges {
+    static final class Challenges implements AuthenticationEntryPoint, AccessDeniedHandler {
 
         private final ResourceServerProperties properties;
         private final ProblemResponses problems;
@@ -228,7 +229,8 @@ public class SecurityConfig {
             this.problems = problems;
         }
 
-        void unauthorized(HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
+        @Override
+        public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
                 throws IOException {
             if (!tokenProtected(request)) {
                 writeForbidden(request, response);
@@ -250,7 +252,8 @@ public class SecurityConfig {
                             null));
         }
 
-        void forbidden(HttpServletRequest request, HttpServletResponse response, AccessDeniedException e)
+        @Override
+        public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException e)
                 throws IOException {
             if (tokenProtected(request) && ScopeRules.requiredScope(request).isPresent()) {
                 response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge(request, "insufficient_scope"));

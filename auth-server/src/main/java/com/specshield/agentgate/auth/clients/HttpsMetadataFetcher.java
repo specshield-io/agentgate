@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  */
 public class HttpsMetadataFetcher implements MetadataFetcher {
 
-    private static final Pattern MAX_AGE = Pattern.compile("max-age=(\\d+)");
+    private static final Pattern MAX_AGE = Pattern.compile("max-age=(\\d{1,9})(?!\\d)");
 
     private final HttpClient http;
     private final Duration timeout;
@@ -83,6 +83,7 @@ public class HttpsMetadataFetcher implements MetadataFetcher {
             return Optional.of(Duration.ZERO);
         }
         Matcher m = MAX_AGE.matcher(value);
-        return m.find() ? Optional.of(Duration.ofSeconds(Long.parseLong(m.group(1)))) : Optional.empty();
+        // At most 9 digits, so parsing cannot overflow; longer values are ignored (the cache TTL cap applies anyway).
+        return m.find() ? Optional.of(Duration.ofSeconds(Integer.parseInt(m.group(1)))) : Optional.empty();
     }
 }

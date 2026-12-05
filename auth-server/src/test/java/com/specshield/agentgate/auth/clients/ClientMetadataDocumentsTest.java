@@ -145,6 +145,8 @@ class ClientMetadataDocumentsTest {
         assertThat(HttpsMetadataFetcher.maxAge("public, max-age=120")).contains(Duration.ofSeconds(120));
         assertThat(HttpsMetadataFetcher.maxAge("no-store")).contains(Duration.ZERO);
         assertThat(HttpsMetadataFetcher.maxAge("")).isEmpty();
+        assertThat(HttpsMetadataFetcher.maxAge("max-age=99999999999999999999")).isEmpty();
+        assertThat(ClientMetadataDocuments.loggable("evil.test\r\nFAKE log")).isEqualTo("evil.test??FAKE?log");
     }
 
     @Test
