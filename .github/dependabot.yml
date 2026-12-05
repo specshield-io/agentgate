@@ -1,0 +1,45 @@
+version: 2
+# AgentGate pins a deliberate stack (AGENTS.md): Spring Boot 4.1.x (the line Spring AI 2.0.x builds on), Spring AI
+# 2.0.x, springdoc 3.1.x (the Boot 4.1 line), PostgreSQL 17 and Java 25 LTS. Dependabot proposes patch updates inside
+# those lines only; moving to a new minor/major line is a deliberate, reviewed change, not an automated bump.
+updates:
+  - package-ecosystem: maven
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      spring-boot:
+        patterns: ["org.springframework.boot:*"]
+      spring-ai:
+        patterns: ["org.springframework.ai:*", "io.modelcontextprotocol.sdk:*"]
+    ignore:
+      - dependency-name: "org.springframework.boot:*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "org.springframework.ai:*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "io.modelcontextprotocol.sdk:*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "org.springdoc:*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]

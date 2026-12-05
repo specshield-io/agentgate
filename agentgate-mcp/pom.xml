@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.specshield.agentgate</groupId>
+        <artifactId>agentgate</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>agentgate-mcp</artifactId>
+    <name>agentgate-mcp</name>
+    <description>MCP server (Streamable HTTP, /mcp). Calls agentgate-core application services only (AG-A01).</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.specshield.agentgate</groupId>
+            <artifactId>agentgate-core</artifactId>
+        </dependency>
+        <!-- Spring AI MCP server on Spring MVC: Streamable HTTP transport, tools, resources and prompts. -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
+        <!--
+          The MCP SDK's Jackson 3 JSON mapper. The Spring AI 2.0.3 starter brings only mcp-core, and the server fails at
+          startup without a mapper (NoClassDefFoundError: io/modelcontextprotocol/json/jackson3/JacksonMcpJsonMapper,
+          found by `docker compose up`; the tests had it only through the test-scoped MCP client).
+        -->
+        <dependency>
+            <groupId>io.modelcontextprotocol.sdk</groupId>
+            <artifactId>mcp-json-jackson3</artifactId>
+        </dependency>
+    </dependencies>
+</project>

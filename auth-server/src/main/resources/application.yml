@@ -1,0 +1,65 @@
+# AgentGate authorization server. SpecShield Labs internal demonstration: synthetic data only.
+# Defaults suit a local run; the prod profile has no defaults for the issuer or client secrets.
+server:
+  port: ${AGENTGATE_AUTH_PORT:9000}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+
+spring:
+  application:
+    name: agentgate-auth-server
+  threads:
+    virtual:
+      enabled: true
+  security:
+    oauth2:
+      authorizationserver:
+        # The iss claim of every token and the base of the metadata documents. Must be the URL clients use.
+        issuer: ${AGENTGATE_AUTH_ISSUER:http://localhost:9000}
+        client:
+          # The playground backend (B7) asks for tokens on its own behalf. Its secret is a {bcrypt} hash in prod.
+          playground:
+            registration:
+              client-id: agentgate-playground
+              client-secret: ${AGENTGATE_PLAYGROUND_CLIENT_SECRET:{noop}local-only-playground-secret-0001}
+              client-authentication-methods:
+                - client_secret_basic
+              authorization-grant-types:
+                - client_credentials
+              scopes:
+                - tickets:read
+                - tickets:write
+                - tickets:assign
+            token:
+              access-token-time-to-live: 10m
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  security:
+    oauth2:
+      authorizationserver:
+        # No defaults: the server must fail fast if these are missing.
+        issuer: ${AGENTGATE_AUTH_ISSUER}
+        client:
+          playground:
+            registration:
+              client-secret: ${AGENTGATE_PLAYGROUND_CLIENT_SECRET}
+logging:
+  structured:
+    format:
+      console: ecs

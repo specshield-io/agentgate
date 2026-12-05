@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # labeled/unlabeled: adding or removing "api-break-approved" re-runs the OpenAPI check.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-test:
+    name: build-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      # All modules: unit tests, Testcontainers integration tests (Docker is available on ubuntu runners), ArchUnit
+      # (AG-A01, AG-A02), Spotless check, JaCoCo reports + gates, CycloneDX SBOMs, docs/openapi.json.
+      - name: Verify
+        run: ./mvnw -B -ntp verify
+
+      # OpenApiDocIT regenerates docs/openapi.json during verify. The committed file must match it.
+      - name: OpenAPI document is up to date
+        run: |
+          if ! git diff --exit-code -- docs/openapi.json; then
+            echo "::error file=docs/openapi.json::docs/openapi.json is stale. Run ./mvnw verify and commit the result."
+            exit 1
+          fi
+
+      # Fail the PR if the API breaks backward compatibility against the base branch, unless a maintainer labelled the
+      # PR "api-break-approved" (AGENTS.md, API contract). The report is printed either way.
+      - name: OpenAPI breaking-change check
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BREAK_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'api-break-approved') }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          if ! git cat-file -e FETCH_HEAD:docs/openapi.json 2>/dev/null; then
+            echo "::notice::$BASE_REF has no docs/openapi.json yet; nothing to compare against."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/openapi"
+          git show FETCH_HEAD:docs/openapi.json > "$RUNNER_TEMP/openapi/base.json"
+          cp docs/openapi.json "$RUNNER_TEMP/openapi/head.json"
+          if docker run --rm -v "$RUNNER_TEMP/openapi:/specs:ro" \
+            openapitools/openapi-diff:2.1.7@sha256:82291446e5554742d9c0725d7b315d18e93958c5526f9a663e8885227bdd6cb6 \
+            /specs/base.json /specs/head.json --fail-on-incompatible; then
+            exit 0
+          fi
+          if [ "$BREAK_APPROVED" = "true" ]; then
+            echo "::warning::Backward-incompatible API change, approved with the api-break-approved label."
+            exit 0
+          fi
+          echo "::error::Backward-incompatible API change. Add a new API version, or have a maintainer label the PR api-break-approved."
+          exit 1
+
+      - name: Upload JaCoCo reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jacoco-reports
+          path: "*/target/site/jacoco/"
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: |
+            */target/surefire-reports/
+            */target/failsafe-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+      # The CycloneDX SBOM of each application jar.
+      - name: Upload SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: |
+            agentgate-app/target/classes/META-INF/sbom/application.cdx.json
+            auth-server/target/classes/META-INF/sbom/application.cdx.json
+          if-no-files-found: error
+          retention-days: 30
+
+  # The README quick start on a clean machine: both images built with empty caches, the stack healthy within the
+  # budget, and the token + MCP smoke check. The script prints the measured time to healthy.
+  fresh-clone:
+    name: fresh-clone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: docker compose up, healthy within budget, token + MCP smoke, tear down
+        env:
+          HEALTH_BUDGET_SECONDS: "300"
+          GIT_SHA: ${{ github.sha }}
+        run: scripts/fresh-clone-check.sh
+
+  # Every link and #anchor in every Markdown file resolves (configuration and exclusions: lychee.toml).
+  link-check:
+    name: link-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: lychee
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --config lychee.toml './**/*.md'
+          fail: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  dependency-review:
+    name: dependency-review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Dependency review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          comment-summary-in-pr: on-failure

@@ -1,0 +1,79 @@
+# Local development stack: PostgreSQL 17 + AgentGate app + authorization server.
+# SpecShield Labs internal demonstration. Synthetic data only. Credentials below guard a throwaway local database and a
+# local-only OAuth client, and are not secrets.
+# Host ports can be overridden if taken:
+#   AGENTGATE_DB_PORT=15432 AGENTGATE_HTTP_PORT=18080 AGENTGATE_AUTH_HTTP_PORT=19000 docker compose up
+name: agentgate
+
+x-healthcheck: &actuator-health
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 30s
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_DB: agentgate
+      POSTGRES_USER: agentgate
+      POSTGRES_PASSWORD: agentgate
+    ports:
+      - "127.0.0.1:${AGENTGATE_DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentgate -d agentgate"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  auth-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: auth-server
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+    image: agentgate-auth-server:local
+    environment:
+      # Tokens carry this issuer; it is the URL clients on the host use. The app validates it (AGENTGATE_AUTH_ISSUER).
+      AGENTGATE_AUTH_ISSUER: http://localhost:${AGENTGATE_AUTH_HTTP_PORT:-9000}
+    ports:
+      - "127.0.0.1:${AGENTGATE_AUTH_HTTP_PORT:-9000}:9000"
+    stop_grace_period: 30s
+    healthcheck:
+      <<: *actuator-health
+      # The JRE image ships without curl; use bash's /dev/tcp to query the health endpoint.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+    image: agentgate-app:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-server:
+        condition: service_healthy
+    environment:
+      AGENTGATE_DB_URL: jdbc:postgresql://postgres:5432/agentgate
+      AGENTGATE_DB_USER: agentgate
+      AGENTGATE_DB_PASSWORD: agentgate
+      AGENTGATE_AUTH_ISSUER: http://localhost:${AGENTGATE_AUTH_HTTP_PORT:-9000}
+      # Signing keys are fetched over the compose network.
+      AGENTGATE_AUTH_JWK_SET_URI: http://auth-server:9000/oauth2/jwks
+    ports:
+      - "127.0.0.1:${AGENTGATE_HTTP_PORT:-8080}:8080"
+    stop_grace_period: 30s
+    healthcheck:
+      <<: *actuator-health
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+
+volumes:
+  pgdata:

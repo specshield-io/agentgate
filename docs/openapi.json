@@ -1,0 +1,107 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "AgentGate API",
+    "description" : "Service operations for a small field-service company (tickets, technicians, approvals), for people and for AI agents. SpecShield Labs internal demonstration: synthetic data only. Protected endpoints need an OAuth 2.1 bearer token (JWT) from the AgentGate authorization server. Every error is RFC 9457 `application/problem+json`.",
+    "license" : {
+      "name" : "Apache-2.0",
+      "url" : "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/",
+    "description" : "This deployment"
+  } ],
+  "paths" : {
+    "/api/v1/meta" : {
+      "get" : {
+        "tags" : [ "Meta" ],
+        "summary" : "Service name, version and git commit",
+        "description" : "Public. No authentication needed.",
+        "operationId" : "meta",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MetaResponse"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "MetaResponse" : {
+        "type" : "object",
+        "description" : "What is running: service name, version and git commit.",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "example" : "agentgate"
+          },
+          "version" : {
+            "type" : "string",
+            "example" : "0.1.0-SNAPSHOT"
+          },
+          "gitSha" : {
+            "type" : "string",
+            "example" : "1a2b3c4"
+          }
+        }
+      },
+      "Problem" : {
+        "type" : "object",
+        "additionalProperties" : true,
+        "description" : "RFC 9457 problem details. Branch on `type`, never on `title` or `detail`.",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "format" : "uri",
+            "example" : "urn:agentgate:problem:not-found"
+          },
+          "title" : {
+            "type" : "string",
+            "example" : "Not Found"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 404
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "instance" : {
+            "type" : "string",
+            "format" : "uri-reference"
+          }
+        },
+        "required" : [ "detail", "instance", "status", "title", "type" ]
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "type" : "http",
+        "description" : "Access token from the AgentGate authorization server.",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      }
+    }
+  }
+}

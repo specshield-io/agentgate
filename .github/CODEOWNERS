@@ -1,0 +1,12 @@
+# Default owners for everything in the repository.
+# Replace with an organisation team (e.g. @specshield-labs/agentgate-maintainers) once one exists
+# and has write access to this repository.
+*                       @specshield26
+
+# Supply chain, CI and the security boundary need a maintainer review.
+/.github/               @specshield26
+/Dockerfile             @specshield26
+/docker-compose.yml     @specshield26
+/auth-server/           @specshield26
+/agentgate-app/src/main/java/com/specshield/agentgate/config/SecurityConfig.java @specshield26
+/agentgate-mcp/         @specshield26

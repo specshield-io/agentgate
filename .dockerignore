@@ -1,0 +1,13 @@
+**/target/
+**/node_modules/
+.git/
+.github/
+.idea/
+.vscode/
+*.iml
+.env
+.env.*
+docs/
+scripts/
+*.md
+docker-compose*.yml
