@@ -66,7 +66,7 @@ public class TicketTools {
                 ToolSchemas.SEARCH_OUTPUT,
                 readOnly(),
                 false,
-                (actor, caller, args) -> {
+                (actor, args) -> {
                     int limit = args.get("limit") instanceof Number n ? n.intValue() : 10;
                     TicketFilter filter = new TicketFilter(
                             enumOf(TicketStatus.class, args.get("status")),
@@ -102,7 +102,7 @@ public class TicketTools {
                 ToolSchemas.TICKET,
                 readOnly(),
                 false,
-                (actor, caller, args) -> {
+                (actor, args) -> {
                     Ticket ticket = tickets.get(actor, number(args));
                     List<Comment> comments = tickets.comments(actor, ticket.id());
                     List<Technician> technicians =
@@ -130,7 +130,7 @@ public class TicketTools {
                 ToolSchemas.CREATE_OUTPUT,
                 write(true),
                 true,
-                (actor, caller, args) -> {
+                (actor, args) -> {
                     Ticket t = tickets.create(
                             actor,
                             new NewTicket(
@@ -162,7 +162,7 @@ public class TicketTools {
                 ToolSchemas.COMMENT_OUTPUT,
                 write(true),
                 true,
-                (actor, caller, args) -> {
+                (actor, args) -> {
                     Ticket ticket = tickets.get(actor, number(args));
                     Comment c = tickets.comment(actor, ticket.id(), (String) args.get("body"));
                     Map<String, Object> out = new LinkedHashMap<>();
@@ -187,7 +187,7 @@ public class TicketTools {
                 ToolSchemas.ASSIGN_OUTPUT,
                 write(false),
                 false,
-                (actor, caller, args) -> {
+                (actor, args) -> {
                     Ticket ticket = tickets.get(actor, number(args));
                     Technician technician =
                             tickets.technician(actor, UUID.fromString((String) args.get("technician_id")));
@@ -218,7 +218,7 @@ public class TicketTools {
                 ToolSchemas.COMPLETION_OUTPUT,
                 write(false),
                 false,
-                (actor, caller, args) -> {
+                (actor, args) -> {
                     Ticket ticket = tickets.get(actor, number(args));
                     Approval approval = tickets.requestCompletion(
                             actor, ticket.id(), (String) args.get("completion_note"), ticket.version());

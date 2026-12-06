@@ -23,7 +23,7 @@ final class AgentPrompts {
                         .required(true)
                         .build()))
                 .build();
-        return new McpStatelessServerFeatures.SyncPromptSpecification(prompt, (context, request) -> {
+        return new McpStatelessServerFeatures.SyncPromptSpecification(prompt, (_, request) -> {
             Map<String, Object> args = request.arguments() == null ? Map.of() : request.arguments();
             Object raw = args.get("request_text");
             if (!(raw instanceof String text) || text.isBlank()) {

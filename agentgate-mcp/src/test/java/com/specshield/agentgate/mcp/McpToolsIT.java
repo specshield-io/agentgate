@@ -101,7 +101,7 @@ class McpToolsIT {
 
     static Map<String, Object> args(Object... pairs) {
         Map<String, Object> m = new HashMap<>();
-        for (int i = 0; i < pairs.length; i += 2) {
+        for (int i = 0; i + 1 < pairs.length; i += 2) {
             m.put((String) pairs[i], pairs[i + 1]);
         }
         return m;

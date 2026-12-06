@@ -1,6 +1,5 @@
 package com.specshield.agentgate.mcp;
 
-import com.specshield.agentgate.application.Caller;
 import com.specshield.agentgate.domain.Actor;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.Map;
@@ -34,7 +33,7 @@ record AgentTool(
     /** The tool's work, given validated arguments and an AGENT actor of the caller's tenant. */
     @FunctionalInterface
     interface Handler {
-        Output handle(Actor actor, Caller caller, Map<String, Object> arguments);
+        Output handle(Actor actor, Map<String, Object> arguments);
     }
 
     /**
