@@ -7,27 +7,27 @@ Synthetic data only.
 
 ## Screens
 
-| Route | Who | What |
-|---|---|---|
-| `/requests` | Requester | "New request" form, and my tickets with status chips and history |
-| `/board` | Staff, supervisor | NEW / ASSIGNED / IN_PROGRESS / COMPLETION_REQUESTED. Drag a card, or use its "Move to" list: assign a technician (skills and region shown), start work, request completion |
-| `/approvals` | Supervisor | Completion requests, marked "Requested by AI agent (client: ...)" or "Requested by Staff: ...", with what changed; approve, or reject with a reason |
-| `/audit` | Supervisor | The audit trail, filtered by HUMAN or AGENT, CSV export |
-| `/agent-activity` | Supervisor | Live feed of agent tool calls (`agent_audit`), and the kill switch for agent access (with confirmation) |
+| Route             | Who               | What                                                                                                                                                                       |
+| ----------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/requests`       | Requester         | "New request" form, and my tickets with status chips and history                                                                                                           |
+| `/board`          | Staff, supervisor | NEW / ASSIGNED / IN_PROGRESS / COMPLETION_REQUESTED. Drag a card, or use its "Move to" list: assign a technician (skills and region shown), start work, request completion |
+| `/approvals`      | Supervisor        | Completion requests, marked "Requested by AI agent (client: ...)" or "Requested by Staff: ...", with what changed; approve, or reject with a reason                        |
+| `/audit`          | Supervisor        | The audit trail, filtered by HUMAN or AGENT, CSV export                                                                                                                    |
+| `/agent-activity` | Supervisor        | Live feed of agent tool calls (`agent_audit`), and the kill switch for agent access (with confirmation)                                                                    |
 
 ## Commands
 
 Node 22.23.4 (npm 11). From this directory:
 
-| Command | What it does |
-|---|---|
-| `npm ci` | Install the locked dependencies |
-| `npm run dev` | Vite dev server on http://127.0.0.1:5173, proxying `/api` and `/.well-known` to `AGENTGATE_API` (default http://127.0.0.1:8080) |
-| `npm run lint` / `npm run typecheck` | ESLint + Prettier check / `tsc` strict |
-| `npm test` | Component tests (Vitest, Testing Library, MSW): AG-F01 to AG-F05 |
-| `npm run build` | Production build into `dist/` |
-| `npm run generate:api` | Regenerate `src/api/schema.d.ts` from `../docs/openapi.json` |
-| `scripts/e2e-docker.sh` | Playwright end-to-end tests against the running compose stack, in the pinned Playwright image |
+| Command                              | What it does                                                                                                                    |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci`                             | Install the locked dependencies                                                                                                 |
+| `npm run dev`                        | Vite dev server on http://127.0.0.1:5173, proxying `/api` and `/.well-known` to `AGENTGATE_API` (default http://127.0.0.1:8080) |
+| `npm run lint` / `npm run typecheck` | ESLint + Prettier check / `tsc` strict                                                                                          |
+| `npm test`                           | Component tests (Vitest, Testing Library, MSW): AG-F01 to AG-F05                                                                |
+| `npm run build`                      | Production build into `dist/`                                                                                                   |
+| `npm run generate:api`               | Regenerate `src/api/schema.d.ts` from `../docs/openapi.json`                                                                    |
+| `scripts/e2e-docker.sh`              | Playwright end-to-end tests against the running compose stack, in the pinned Playwright image                                   |
 
 For `npm run dev`, the authorization server must accept the dev server's callback:
 
@@ -42,14 +42,14 @@ docker compose up --build --wait          # from the repository root
 portal/scripts/e2e-docker.sh              # all projects: visual first, then e2e
 ```
 
-| Test | What it proves |
-|---|---|
-| AG-E01 | Requester creates, staff assigns, starts and requests completion, supervisor approves: CLOSED, and every step is in the audit as a person |
-| AG-E02 | A scripted MCP client (no LLM: Dynamic Client Registration, code + PKCE with consent, JSON-RPC tool calls) creates a ticket and requests approval; the supervisor sees the agent badge with its client id, approves, and the ticket is CLOSED |
-| AG-E03 | The seeded prompt-injection ticket `FS-1004` (XSS in its title) renders as text, opens no dialog; a scripted agent reading it gets it only as untrusted content, makes only read calls, and the agent feed and ticket history prove nothing changed |
-| AG-E04 | axe finds no serious or critical violation on any screen, dialogs and error states included, in light and dark |
-| AG-E05 | Screenshots at 390 px and 1440 px match the baselines in `e2e/visual.spec.ts-snapshots` (dates masked) |
-| keyboard, 360 px | The board works without a pointer and focus returns to the card; no screen scrolls sideways at 360 px |
+| Test             | What it proves                                                                                                                                                                                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AG-E01           | Requester creates, staff assigns, starts and requests completion, supervisor approves: CLOSED, and every step is in the audit as a person                                                                                                           |
+| AG-E02           | A scripted MCP client (no LLM: Dynamic Client Registration, code + PKCE with consent, JSON-RPC tool calls) creates a ticket and requests approval; the supervisor sees the agent badge with its client id, approves, and the ticket is CLOSED       |
+| AG-E03           | The seeded prompt-injection ticket `FS-1004` (XSS in its title) renders as text, opens no dialog; a scripted agent reading it gets it only as untrusted content, makes only read calls, and the agent feed and ticket history prove nothing changed |
+| AG-E04           | axe finds no serious or critical violation on any screen, dialogs and error states included, in light and dark                                                                                                                                      |
+| AG-E05           | Screenshots at 390 px and 1440 px match the baselines in `e2e/visual.spec.ts-snapshots` (dates masked)                                                                                                                                              |
+| keyboard, 360 px | The board works without a pointer and focus returns to the card; no screen scrolls sideways at 360 px                                                                                                                                               |
 
 The tests share one backend and run serially. The visual project runs first and needs freshly seeded data: start a new
 stack (`docker compose down -v && docker compose up --build --wait`) before `scripts/e2e-docker.sh
