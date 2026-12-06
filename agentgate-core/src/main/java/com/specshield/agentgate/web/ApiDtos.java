@@ -1,6 +1,7 @@
 package com.specshield.agentgate.web;
 
 import com.specshield.agentgate.application.PageResult;
+import com.specshield.agentgate.application.StatusChange;
 import com.specshield.agentgate.domain.ActorRef;
 import com.specshield.agentgate.domain.ActorType;
 import com.specshield.agentgate.domain.Approval;
@@ -163,6 +164,13 @@ final class ApiDtos {
                     page.size(),
                     page.totalItems(),
                     page.totalPages());
+        }
+    }
+
+    @Schema(description = "One step of a ticket's status history: when, what, the status after it, person or agent.")
+    record StatusChangeResponse(Instant at, AuditAction action, TicketStatus status, ActorType actorType) {
+        static StatusChangeResponse of(StatusChange c) {
+            return new StatusChangeResponse(c.at(), c.action(), c.status(), c.actorType());
         }
     }
 }

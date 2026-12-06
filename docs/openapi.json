@@ -678,6 +678,51 @@
         } ]
       }
     },
+    "/api/v1/tickets/{id}/history" : {
+      "get" : {
+        "tags" : [ "Tickets" ],
+        "summary" : "A ticket's status history, oldest first",
+        "description" : "Whoever may see the ticket. Each step says whether a person or an AI agent took it; no user ids, no ticket text.",
+        "operationId" : "history",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/StatusChangeResponse"
+                  }
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
     "/api/v1/tickets/export.csv" : {
       "get" : {
         "tags" : [ "Tickets" ],
@@ -736,6 +781,76 @@
         } ]
       }
     },
+    "/api/v1/technicians" : {
+      "get" : {
+        "tags" : [ "People" ],
+        "summary" : "The company's technicians, with skills and region (staff, supervisors)",
+        "operationId" : "technicians",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TechnicianResponse"
+                  }
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/people" : {
+      "get" : {
+        "tags" : [ "People" ],
+        "summary" : "The people of the caller's company: names and roles (staff, supervisors)",
+        "operationId" : "people",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PersonResponse"
+                  }
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
     "/api/v1/meta" : {
       "get" : {
         "tags" : [ "Meta" ],
@@ -764,6 +879,38 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/me" : {
+      "get" : {
+        "tags" : [ "People" ],
+        "summary" : "Who the caller is: name, role and company, and whether a person or an AI agent",
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
       }
     },
     "/api/v1/audit" : {
@@ -834,6 +981,57 @@
         } ]
       }
     },
+    "/api/v1/audit/export.csv" : {
+      "get" : {
+        "tags" : [ "Audit" ],
+        "summary" : "Export the audit trail as CSV",
+        "description" : "Supervisors. Same filters as search, the newest 10,000 events at most, newest first. RFC 4180; cells that a spreadsheet would run as a formula start with a single quote.",
+        "operationId" : "export_1",
+        "parameters" : [ {
+          "name" : "ticketId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "actorType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "HUMAN", "AGENT" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
     "/api/v1/approvals" : {
       "get" : {
         "tags" : [ "Approvals" ],
@@ -859,6 +1057,65 @@
                   "items" : {
                     "$ref" : "#/components/schemas/ApprovalResponse"
                   }
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/agent-activity" : {
+      "get" : {
+        "tags" : [ "Audit" ],
+        "summary" : "AI agent tool calls, newest first (supervisors)",
+        "description" : "One row per MCP tool call. Arguments only as a SHA-256 and a redacted copy (free text as its length). `size` above 50 is treated as 50.",
+        "operationId" : "search_2",
+        "parameters" : [ {
+          "name" : "clientId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgentCallPageResponse"
                 }
               }
             }
@@ -1168,9 +1425,68 @@
           }
         }
       },
+      "StatusChangeResponse" : {
+        "type" : "object",
+        "description" : "One step of a ticket's status history: when, what, the status after it, person or agent.",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "action" : {
+            "type" : "string",
+            "enum" : [ "TICKET_CREATED", "TICKET_ASSIGNED", "TICKET_STARTED", "COMPLETION_REQUESTED", "COMPLETION_APPROVED", "COMPLETION_REJECTED", "TICKET_CANCELLED", "COMMENT_ADDED" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "NEW", "ASSIGNED", "IN_PROGRESS", "COMPLETION_REQUESTED", "CLOSED", "CANCELLED" ]
+          },
+          "actorType" : {
+            "type" : "string",
+            "enum" : [ "HUMAN", "AGENT" ]
+          }
+        }
+      },
+      "TechnicianResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "skills" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "region" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PersonResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "REQUESTER", "STAFF", "SUPERVISOR" ]
+          }
+        }
+      },
       "MetaResponse" : {
         "type" : "object",
-        "description" : "What is running: service name, version and git commit.",
+        "description" : "What is running: service name, version and git commit; when the demo data resets.",
         "properties" : {
           "name" : {
             "type" : "string",
@@ -1183,6 +1499,42 @@
           "gitSha" : {
             "type" : "string",
             "example" : "1a2b3c4"
+          },
+          "dataResetsAt" : {
+            "type" : [ "string", "null" ],
+            "description" : "When the synthetic demo data resets each night",
+            "example" : "03:00 UTC"
+          }
+        }
+      },
+      "MeResponse" : {
+        "type" : "object",
+        "description" : "The caller. `clientId` is the OAuth client the token was issued to.",
+        "properties" : {
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "REQUESTER", "STAFF", "SUPERVISOR" ]
+          },
+          "tenantId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "tenantName" : {
+            "type" : "string"
+          },
+          "actorType" : {
+            "type" : "string",
+            "enum" : [ "HUMAN", "AGENT" ]
+          },
+          "clientId" : {
+            "type" : "string"
           }
         }
       },
@@ -1240,6 +1592,70 @@
           "totalPages" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "AgentCallPageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AgentCallResponse"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AgentCallResponse" : {
+        "type" : "object",
+        "description" : "One agent tool call. `subject` is the user the agent acted for; `resultStatus` is `ok` or the error kind.",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "clientId" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "tool" : {
+            "type" : "string"
+          },
+          "argsSha256" : {
+            "type" : "string"
+          },
+          "argsRedacted" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "resultStatus" : {
+            "type" : "string"
+          },
+          "latencyMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "correlationId" : {
+            "type" : "string"
           }
         }
       },

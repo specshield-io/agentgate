@@ -14,6 +14,17 @@
     <name>agentgate-app</name>
     <description>The AgentGate Spring Boot application: core + MCP server + playground, secured as an OAuth 2.1 resource server.</description>
 
+
+    <properties>
+        <!-- The portal (portal/) is built by Maven and served from the jar's static/ folder, like Ledgerline's console.
+             -Dskip.frontend skips it (backend-only builds). Node 22.23.4 and npm 11.21.2, as in Ledgerline. -->
+        <frontend-plugin.version>2.0.2</frontend-plugin.version>
+        <frontend.node.version>v22.23.4</frontend.node.version>
+        <frontend.npm.version>11.21.2</frontend.npm.version>
+        <portal.dir>${project.basedir}/../portal</portal.dir>
+        <skip.frontend>false</skip.frontend>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.specshield.agentgate</groupId>
@@ -95,6 +106,73 @@
               SBOM. Spring Boot's parent binds makeAggregateBom (version managed by Boot) and writes
               target/classes/META-INF/sbom/application.cdx.json, which is packaged into the jar.
             -->
+            <!-- Builds the portal with a pinned Node/npm downloaded into portal/node (git-ignored). -->
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>${frontend-plugin.version}</version>
+                <configuration>
+                    <workingDirectory>${portal.dir}</workingDirectory>
+                    <installDirectory>${portal.dir}</installDirectory>
+                    <skip>${skip.frontend}</skip>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install-node-and-npm</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>install-node-and-npm</goal>
+                        </goals>
+                        <configuration>
+                            <nodeVersion>${frontend.node.version}</nodeVersion>
+                            <npmVersion>${frontend.npm.version}</npmVersion>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>npm-ci</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>ci --no-audit --no-fund</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>npm-build</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>run build</arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- portal/dist -> static/ in the jar, served by Spring Boot next to the API. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-portal</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skip.frontend}</skip>
+                            <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${portal.dir}/dist</directory>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.cyclonedx</groupId>
                 <artifactId>cyclonedx-maven-plugin</artifactId>

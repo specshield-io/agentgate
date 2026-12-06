@@ -1,10 +1,12 @@
 package com.specshield.agentgate.config;
 
+import com.specshield.agentgate.portal.PortalRoutes;
 import com.specshield.agentgate.web.ProblemResponses;
 import com.specshield.agentgate.web.ProblemTypes;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +15,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -70,11 +73,21 @@ public class SecurityConfig {
     /** RFC 9728 Protected Resource Metadata (served by Spring Security, values from {@link #resourceMetadata}). */
     public static final String WELL_KNOWN = "/.well-known/oauth-protected-resource";
 
-    /** Only this origin may supply scripts, styles, images and API calls; nothing may frame the pages. */
-    public static final String CONTENT_SECURITY_POLICY =
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';"
-                    + " img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';"
-                    + " form-action 'self'; frame-ancestors 'none'";
+    /**
+     * Only this origin may supply scripts, styles and images; nothing may frame the pages. API calls may go to this
+     * origin and to the authorization server (the portal exchanges its authorization code for tokens there).
+     */
+    public static String contentSecurityPolicy(String issuer) {
+        return "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';"
+                + " img-src 'self' data:; font-src 'self'; connect-src 'self' " + origin(issuer) + ";"
+                + " object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    }
+
+    /** scheme://host[:port] of a URL, the form CSP source lists use. */
+    static String origin(String url) {
+        URI uri = URI.create(url);
+        return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() < 0 ? "" : ":" + uri.getPort());
+    }
 
     public static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
 
@@ -101,11 +114,15 @@ public class SecurityConfig {
                                     "/swagger-ui.html",
                                     "/swagger-ui/**",
                                     "/error",
+                                    // The portal: its files and its client-side routes (PortalRoutes).
                                     "/",
                                     "/index.html",
+                                    "/assets/**",
+                                    "/favicon.svg",
                                     WELL_KNOWN,
                                     WELL_KNOWN + "/**")
                             .permitAll();
+                    auth.requestMatchers(HttpMethod.GET, PortalRoutes.ROUTES).permitAll();
                     // Scopes per path. Roles, tenant and HUMAN-only rules are checked by the application services
                     // (TicketPolicy), the same for REST and MCP.
                     for (ScopeRules.Rule rule : ScopeRules.RULES) {
@@ -135,7 +152,7 @@ public class SecurityConfig {
                                 .maxAgeInSeconds(31_536_000))
                         .contentTypeOptions(Customizer.withDefaults())
                         .frameOptions(frame -> frame.deny())
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(contentSecurityPolicy(issuer)))
                         .crossOriginOpenerPolicy(coop ->
                                 coop.policy(CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy.SAME_ORIGIN))
                         .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy", PERMISSIONS_POLICY))

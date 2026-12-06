@@ -50,6 +50,12 @@ class OpenApiDocIT {
                         "/api/v1/approvals/{id}/approve",
                         "/api/v1/approvals/{id}/reject",
                         "/api/v1/audit",
+                        "/api/v1/audit/export.csv",
+                        "/api/v1/agent-activity",
+                        "/api/v1/me",
+                        "/api/v1/people",
+                        "/api/v1/technicians",
+                        "/api/v1/tickets/{id}/history",
                         "/api/v1/settings/agent-access",
                         "/mcp-manifest");
         // The caller comes from the token: no operation documents an "actor" parameter.

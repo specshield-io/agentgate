@@ -95,6 +95,8 @@ agentgate:
   demo:
     # Seed the synthetic demo data set (2 tenants, 40 tickets) when the database is empty.
     seed-on-startup: ${AGENTGATE_DEMO_SEED:true}
+    # Empty and re-seed every table at 03:00 UTC, as the portal banner says. Off where data must persist.
+    nightly-reset: ${AGENTGATE_DEMO_NIGHTLY_RESET:true}
   # Set by the image build (Dockerfile ARG GIT_SHA); reported by GET /api/v1/meta.
   git-sha: ${AGENTGATE_GIT_SHA:unknown}
 

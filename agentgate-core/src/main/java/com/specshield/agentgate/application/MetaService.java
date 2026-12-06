@@ -14,9 +14,23 @@ public class MetaService {
 
     private final ServiceInfo info;
 
-    public MetaService(Optional<BuildProperties> build, @Value("${agentgate.git-sha:" + UNKNOWN + "}") String gitSha) {
+    /** When the demo data resets, as the banner shows it; empty when the nightly reset is off. */
+    private final Optional<String> dataResetsAt;
+
+    public MetaService(
+            Optional<BuildProperties> build,
+            @Value("${agentgate.git-sha:" + UNKNOWN + "}") String gitSha,
+            @Value("${agentgate.demo.nightly-reset:false}") boolean nightlyReset) {
+        this.dataResetsAt = nightlyReset ? Optional.of(RESET_TIME) : Optional.empty();
         String version = build.map(BuildProperties::getVersion).orElse(UNKNOWN);
         this.info = new ServiceInfo(NAME, version, gitSha == null || gitSha.isBlank() ? UNKNOWN : gitSha);
+    }
+
+    /** Must match the cron of the reset job (config.SchedulingConfig). */
+    public static final String RESET_TIME = "03:00 UTC";
+
+    public Optional<String> dataResetsAt() {
+        return dataResetsAt;
     }
 
     public ServiceInfo info() {

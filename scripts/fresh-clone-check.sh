@@ -55,6 +55,11 @@ echo "Healthy after ${healthy} s (budget ${budget} s)"
 name=$(curl -fsS "${app}/api/v1/meta" | jq -r .name)
 [ "$name" = "agentgate" ] || { echo "::error::GET /api/v1/meta returned name=${name}"; exit 1; }
 
+portal=$(curl -fsS -D - "${app}/board")
+grep -q '<div id="root">' <<<"$portal" || { echo "::error::GET /board did not serve the portal"; exit 1; }
+grep -qiE "^content-security-policy:.*connect-src 'self' http://[a-z0-9.]+:${auth_port}[ ;]" <<<"$portal" \
+  || { echo "::error::the portal's CSP does not allow the authorization server ${auth}"; exit 1; }
+
 challenge=$(curl -s -o /dev/null -w '%{http_code} %header{www-authenticate}' -X POST "${app}/mcp" \
   -H 'Content-Type: application/json' -d '{}')
 case "$challenge" in
@@ -85,4 +90,4 @@ tools=$(curl -fsS -X POST "${app}/mcp" -H "Authorization: Bearer ${token}" -H 'C
 matches=$(curl -fsS "${app}/mcp-manifest" | jq -r .matches_lock)
 [ "$matches" = "true" ] || { echo "::error::/mcp-manifest matches_lock=${matches}, expected true"; exit 1; }
 
-echo "Passed: healthy in ${healthy} s; /mcp is 401 with resource_metadata; with an MCP-audience token from the auth server, MCP initialize succeeds and tools/list returns the 6 tools; /mcp-manifest matches the lock"
+echo "Passed: healthy in ${healthy} s; the portal is served with its CSP; /mcp is 401 with resource_metadata; with an MCP-audience token from the auth server, MCP initialize succeeds and tools/list returns the 6 tools; /mcp-manifest matches the lock"

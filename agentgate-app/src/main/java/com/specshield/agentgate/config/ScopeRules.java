@@ -39,7 +39,17 @@ final class ScopeRules {
 
     static final List<Rule> RULES = List.of(
             new Rule(HttpMethod.GET, List.of("/api/v1/tickets", "/api/v1/tickets/**"), READ),
-            new Rule(HttpMethod.GET, List.of("/api/v1/approvals", "/api/v1/audit"), READ),
+            new Rule(
+                    HttpMethod.GET,
+                    List.of(
+                            "/api/v1/approvals",
+                            "/api/v1/audit",
+                            "/api/v1/audit/**",
+                            "/api/v1/agent-activity",
+                            "/api/v1/me",
+                            "/api/v1/people",
+                            "/api/v1/technicians"),
+                    READ),
             new Rule(HttpMethod.POST, List.of("/api/v1/tickets/*/assign"), ASSIGN),
             new Rule(
                     HttpMethod.POST,

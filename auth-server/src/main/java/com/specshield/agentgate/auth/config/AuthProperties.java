@@ -42,6 +42,24 @@ public record AuthProperties(
                 : clientMetadataDocuments;
     }
 
+    /** The origins (scheme://host[:port]) of the portal redirect URIs: the browsers allowed to call the token endpoint. */
+    public List<String> portalOrigins() {
+        return portalRedirectUris.stream()
+                .map(AuthProperties::origin)
+                .distinct()
+                .toList();
+    }
+
+    /** Where the portal may be sent after signing out (OpenID Connect RP-initiated logout): {@code <origin>/signed-out}. */
+    public List<String> portalPostLogoutRedirectUris() {
+        return portalOrigins().stream().map(o -> o + "/signed-out").toList();
+    }
+
+    static String origin(String url) {
+        java.net.URI uri = java.net.URI.create(url);
+        return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() < 0 ? "" : ":" + uri.getPort());
+    }
+
     /** @param mcp the MCP endpoint, e.g. https://agentgate.labs.specshield.example/mcp; @param api the REST API */
     public record Resources(String mcp, String api) {
         public Resources {

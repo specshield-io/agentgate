@@ -22,6 +22,6 @@ public class MetaController {
     @Operation(summary = "Service name, version and git commit", description = "Public. No authentication needed.")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     MetaResponse meta() {
-        return MetaResponse.of(meta.info());
+        return MetaResponse.of(meta.info(), meta.dataResetsAt().orElse(null));
     }
 }

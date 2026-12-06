@@ -38,7 +38,7 @@ class WebLayerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(
-                        new MetaController(new MetaService(Optional.empty(), "abc1234")), new ProbeController())
+                        new MetaController(new MetaService(Optional.empty(), "abc1234", false)), new ProbeController())
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
     }
@@ -50,7 +50,8 @@ class WebLayerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("agentgate"))
                 .andExpect(jsonPath("$.version").value("unknown"))
-                .andExpect(jsonPath("$.gitSha").value("abc1234"));
+                .andExpect(jsonPath("$.gitSha").value("abc1234"))
+                .andExpect(jsonPath("$.dataResetsAt").doesNotExist());
     }
 
     @Test

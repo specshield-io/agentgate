@@ -14,6 +14,7 @@ import com.specshield.agentgate.web.ApiDtos.CommentRequest;
 import com.specshield.agentgate.web.ApiDtos.CommentResponse;
 import com.specshield.agentgate.web.ApiDtos.CreateTicketRequest;
 import com.specshield.agentgate.web.ApiDtos.RequestCompletionRequest;
+import com.specshield.agentgate.web.ApiDtos.StatusChangeResponse;
 import com.specshield.agentgate.web.ApiDtos.TicketPageResponse;
 import com.specshield.agentgate.web.ApiDtos.TicketResponse;
 import com.specshield.agentgate.web.ApiDtos.VersionRequest;
@@ -140,6 +141,15 @@ class TicketController {
     @Operation(summary = "Cancel a NEW or ASSIGNED ticket (its requester or a supervisor; people only)")
     TicketResponse cancel(Actor actor, @PathVariable UUID id, @Valid @RequestBody CancelRequest body) {
         return TicketResponse.of(tickets.cancel(actor, id, body.reason(), body.version()));
+    }
+
+    @GetMapping("/{id}/history")
+    @Operation(
+            summary = "A ticket's status history, oldest first",
+            description = "Whoever may see the ticket. Each step says whether a person or an AI agent took it; no user"
+                    + " ids, no ticket text.")
+    List<StatusChangeResponse> history(Actor actor, @PathVariable UUID id) {
+        return tickets.history(actor, id).stream().map(StatusChangeResponse::of).toList();
     }
 
     @GetMapping("/{id}/comments")

@@ -42,6 +42,8 @@ services:
       AGENTGATE_AUTH_ISSUER: http://localhost:${AGENTGATE_AUTH_HTTP_PORT:-9000}
       # The app's public URL: tokens are issued for <url>/mcp or <url>/api (RFC 8707). Must match the app's setting.
       AGENTGATE_PUBLIC_URL: http://127.0.0.1:${AGENTGATE_HTTP_PORT:-8080}
+      # Where the portal may receive codes (comma-separated). Add http://127.0.0.1:5173/callback for `npm run dev`.
+      AGENTGATE_PORTAL_REDIRECT_URIS: ${AGENTGATE_PORTAL_REDIRECT_URIS:-http://127.0.0.1:${AGENTGATE_HTTP_PORT:-8080}/callback}
     ports:
       - "127.0.0.1:${AGENTGATE_AUTH_HTTP_PORT:-9000}:9000"
     stop_grace_period: 30s

@@ -15,7 +15,7 @@ class MetaServiceTest {
     void reportsBuildAndCommit() {
         Properties props = new Properties();
         props.setProperty("version", "1.2.3");
-        MetaService service = new MetaService(Optional.of(new BuildProperties(props)), "abc1234");
+        MetaService service = new MetaService(Optional.of(new BuildProperties(props)), "abc1234", false);
 
         assertThat(service.info()).isEqualTo(new ServiceInfo("agentgate", "1.2.3", "abc1234"));
     }
@@ -23,8 +23,12 @@ class MetaServiceTest {
     @Test
     @DisplayName("says unknown when build info or commit are missing")
     void unknownWhenMissing() {
-        assertThat(new MetaService(Optional.empty(), " ").info())
+        assertThat(new MetaService(Optional.empty(), " ", false).info())
                 .isEqualTo(new ServiceInfo("agentgate", "unknown", "unknown"));
-        assertThat(new MetaService(Optional.empty(), null).info().gitSha()).isEqualTo("unknown");
+        assertThat(new MetaService(Optional.empty(), null, true).info().gitSha())
+                .isEqualTo("unknown");
+        assertThat(new MetaService(Optional.empty(), null, true).dataResetsAt()).contains("03:00 UTC");
+        assertThat(new MetaService(Optional.empty(), null, false).dataResetsAt())
+                .isEmpty();
     }
 }

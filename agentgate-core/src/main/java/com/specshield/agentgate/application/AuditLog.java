@@ -16,4 +16,7 @@ public interface AuditLog {
 
     /** One page of the tenant's audit trail, newest first, optionally for one ticket and/or one actor type. */
     PageResult<AuditEvent> search(UUID tenantId, UUID ticketId, ActorType actorType, PageQuery page);
+
+    /** The newest {@code limit} events of the tenant, newest first, with the same optional filters as search. */
+    List<AuditEvent> export(UUID tenantId, UUID ticketId, ActorType actorType, int limit);
 }
