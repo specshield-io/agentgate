@@ -1,11 +1,23 @@
 package com.specshield.agentgate;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.specshield.agentgate.application.ApprovalService;
+import com.tngtech.archunit.core.domain.JavaAccess;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaCodeUnitAccess;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,8 +49,6 @@ class ArchitectureTest {
                 .dependOnClassesThat()
                 .resideInAnyPackage(ROOT + ".persistence..", "jakarta.persistence..", "org.springframework.data..")
                 .because("MCP tools go through the same application services and policies as REST (AGENTS.md)")
-                // agentgate-mcp has no classes until the MCP tools land; the rule applies from the first one.
-                .allowEmptyShould(true)
                 .check(productionClasses);
     }
 
@@ -109,8 +119,60 @@ class ArchitectureTest {
                 .dependOnClassesThat()
                 .areAssignableTo(ApprovalService.class)
                 .because("no tool may approve or close (AGENTS.md, section 2)")
-                .allowEmptyShould(true)
                 .check(productionClasses);
+    }
+
+    @Test
+    @DisplayName("AG-M08 no call path from agentgate-mcp reaches ApprovalService.approve or reject")
+    void noCallPathFromMcpToApprovalDecisions() {
+        Set<String> decisions =
+                Set.of(ApprovalService.class.getName() + ".approve", ApprovalService.class.getName() + ".reject");
+        Deque<List<JavaCodeUnit>> queue = new ArrayDeque<>();
+        Set<JavaCodeUnit> seen = new HashSet<>();
+        productionClasses.stream()
+                .filter(c -> c.getPackageName().startsWith(ROOT + ".mcp"))
+                .flatMap(c -> c.getCodeUnits().stream())
+                .forEach(u -> {
+                    seen.add(u);
+                    queue.add(List.of(u));
+                });
+        assertThat(queue).as("agentgate-mcp has code").isNotEmpty();
+        while (!queue.isEmpty()) {
+            List<JavaCodeUnit> path = queue.poll();
+            for (JavaCodeUnit next : callees(path.getLast())) {
+                List<JavaCodeUnit> longer = new ArrayList<>(path);
+                longer.add(next);
+                assertThat(decisions)
+                        .as(
+                                "call path from MCP to an approval decision: %s",
+                                longer.stream().map(JavaCodeUnit::getFullName).toList())
+                        .doesNotContain(next.getOwner().getName() + "." + next.getName());
+                if (seen.add(next)) {
+                    queue.add(longer);
+                }
+            }
+        }
+    }
+
+    /**
+     * What a code unit may run: each call's resolved target, plus the methods of the same name in the target class's
+     * subclasses (interface calls, overrides). Only AgentGate classes are followed.
+     */
+    private static Set<JavaCodeUnit> callees(JavaCodeUnit unit) {
+        Set<JavaCodeUnit> out = new HashSet<>();
+        for (JavaAccess<?> access : unit.getAccessesFromSelf()) {
+            if (!(access instanceof JavaCodeUnitAccess<?> call)
+                    || !call.getTargetOwner().getPackageName().startsWith(ROOT)) {
+                continue;
+            }
+            JavaClass owner = call.getTargetOwner();
+            String name = call.getTarget().getName();
+            Stream.concat(Stream.of(owner), owner.getAllSubclasses().stream())
+                    .flatMap(c -> c.getCodeUnits().stream())
+                    .filter(u -> u.getName().equals(name))
+                    .forEach(out::add);
+        }
+        return out;
     }
 
     @Test
@@ -150,7 +212,6 @@ class ArchitectureTest {
                         "org.apache.hc..",
                         "okhttp3..")
                 .because("tools call application services in-process; tokens are never forwarded (MCP authorization)")
-                .allowEmptyShould(true)
                 .check(productionClasses);
     }
 }

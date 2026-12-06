@@ -100,8 +100,10 @@ kind. Never leak stack traces, exception class names or SQL (`server.error.inclu
 Problem `type`s are URNs from `web.ProblemTypes` (`urn:agentgate:problem:<slug>`). Add a constant there for a new error
 kind; never reuse one for a different meaning, because clients branch on it.
 
-MCP tool errors are tool results with `isError: true` and a short, helpful message (`validation`, `not_found`,
-`insufficient_scope`, `rate_limited`, `disabled`), never stack traces.
+MCP tool errors are tool results with `isError: true` and the text `<kind>: <message>`, never stack traces
+(`mcp.ToolError.Kind`; [ADR 0005](docs/adr/0005-mcp-tool-surface.md)). Kinds: `validation`, `not_found`,
+`insufficient_scope`, `forbidden`, `invalid_state`, `conflict`, `rate_limited`, `disabled`, `internal_error`. Like
+problem types, kinds are stable: never reuse one for a different meaning.
 
 ### API contract
 
@@ -109,8 +111,11 @@ MCP tool errors are tool results with `isError: true` and a short, helpful messa
   stale, and fails a PR whose API change is backward incompatible with the base branch
   (`openapi-diff --fail-on-incompatible`). A breaking change needs a new API version, not an edit. The only exception
   is a break a maintainer approves explicitly by labelling the PR `api-break-approved`; say why in the PR.
-- The MCP tool manifest is pinned (`tool-manifest.lock`, from B4). Changing a tool's name, description or schema
-  without updating the lock in the same PR fails CI.
+- The MCP tool manifest is pinned (`agentgate-mcp/src/main/resources/tool-manifest.lock`). Changing a tool's name,
+  description or schema without updating the lock in the same PR fails CI (`ToolManifestTest`, AG-M02). After an
+  intended change, regenerate it and commit it with the change:
+  `./mvnw -pl agentgate-mcp -am test -Dtest=ToolManifestTest -Dsurefire.failIfNoSpecifiedTests=false -Dagentgate.updateToolManifest=true`.
+- Tool descriptions never mention approving, closing, deleting, rejecting or deciding (AG-M08 checks the words).
 - State-changing REST endpoints that create things accept `Idempotency-Key` (`POST /api/v1/tickets`, `POST
   /api/v1/tickets/{id}/comments`); MCP write tools take `idempotency_key`. Handled by `web.IdempotencyFilter` and
   `application.IdempotencyService` (Ledgerline's approach), with keys scoped to the caller (tenant, user, client).

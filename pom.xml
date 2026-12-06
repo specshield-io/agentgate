@@ -57,6 +57,8 @@
         <rest-assured.version>6.3.0</rest-assured.version>
         <!-- MCP Java SDK client for contract tests: the same version Spring AI 2.0.3 uses on the server side. -->
         <mcp-sdk.version>2.1.0</mcp-sdk.version>
+        <!-- JSON Schema validation of MCP tool arguments: the version MCP SDK 2.1.0 (mcp-json-jackson3) brings. -->
+        <json-schema-validator.version>3.0.6</json-schema-validator.version>
         <bucket4j.version>8.23.0</bucket4j.version>
         <shedlock.version>7.12.0</shedlock.version>
 
@@ -79,6 +81,12 @@
                 <version>${spring-ai.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>com.networknt</groupId>
+                <artifactId>json-schema-validator</artifactId>
+                <version>${json-schema-validator.version}</version>
             </dependency>
 
             <dependency>

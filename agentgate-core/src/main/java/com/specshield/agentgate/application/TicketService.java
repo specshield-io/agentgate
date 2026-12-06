@@ -2,6 +2,8 @@ package com.specshield.agentgate.application;
 
 import com.specshield.agentgate.domain.Actor;
 import com.specshield.agentgate.domain.Approval;
+import com.specshield.agentgate.domain.AuditAction;
+import com.specshield.agentgate.domain.AuditEvent;
 import com.specshield.agentgate.domain.Comment;
 import com.specshield.agentgate.domain.CommentAdded;
 import com.specshield.agentgate.domain.NewTicket;
@@ -11,6 +13,7 @@ import com.specshield.agentgate.domain.Ticket;
 import com.specshield.agentgate.domain.TicketChange;
 import com.specshield.agentgate.domain.TicketNumber;
 import com.specshield.agentgate.domain.TicketPolicy;
+import com.specshield.agentgate.domain.TicketStatus;
 import com.specshield.agentgate.domain.TicketWorkflow;
 import java.time.Clock;
 import java.util.List;
@@ -169,6 +172,55 @@ public class TicketService {
 
     static UUID ownTicketsOnly(Actor actor) {
         return actor.role().worksTickets() ? null : actor.userId();
+    }
+
+    /**
+     * The ticket's status history, oldest first: every audited step that changed its status or assignment (comments are
+     * not steps). Visible to whoever may see the ticket; unlike the audit trail it has no user ids or correlation ids.
+     */
+    @Transactional(readOnly = true)
+    public List<StatusChange> history(Actor actor, UUID ticketId) {
+        Ticket ticket = visible(actor, ticketId);
+        return audit.forTicket(actor.tenantId(), ticket.id()).stream()
+                .filter(e -> e.action() != AuditAction.COMMENT_ADDED)
+                .sorted(java.util.Comparator.comparing(AuditEvent::at))
+                .map(e -> new StatusChange(
+                        e.at(), e.action(), statusIn(e.after()), e.actor().type()))
+                .filter(c -> c.status() != null)
+                .toList();
+    }
+
+    /** The tenant's technicians, for people (and agents acting for them) who assign work. */
+    @Transactional(readOnly = true)
+    public List<Technician> technicians(Actor actor) {
+        if (!TicketPolicy.canSeeTechnicians(actor)) {
+            throw new NotPermittedException("only staff and supervisors see technicians");
+        }
+        return directory.technicians(actor.tenantId());
+    }
+
+    @Transactional(readOnly = true)
+    public Technician technician(Actor actor, UUID technicianId) {
+        if (!TicketPolicy.canSeeTechnicians(actor)) {
+            throw new NotPermittedException("only staff and supervisors see technicians");
+        }
+        return directory
+                .technician(actor.tenantId(), technicianId)
+                .orElseThrow(() -> new NotFoundException("technician"));
+    }
+
+    private static final java.util.regex.Pattern STATUS = java.util.regex.Pattern.compile("status=([A-Z_]+)");
+
+    private static TicketStatus statusIn(String summary) {
+        java.util.regex.Matcher m = STATUS.matcher(summary == null ? "" : summary);
+        if (!m.find()) {
+            return null;
+        }
+        try {
+            return TicketStatus.valueOf(m.group(1));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private Ticket current(Actor actor, UUID ticketId, Long expectedVersion) {
