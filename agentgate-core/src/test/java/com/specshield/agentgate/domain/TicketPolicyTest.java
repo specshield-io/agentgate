@@ -87,4 +87,21 @@ class TicketPolicyTest {
                         Actor.agent(TENANT_A, SUPERVISOR_A, Role.SUPERVISOR, "client", Set.of()), ticket))
                 .isFalse();
     }
+
+    @Test
+    @DisplayName("supervisors read the agent kill switch; only a human supervisor changes it")
+    void agentAccessPolicy() {
+        org.assertj.core.api.Assertions.assertThat(TicketPolicy.canReadAgentAccess(Fixtures.supervisorA))
+                .isTrue();
+        org.assertj.core.api.Assertions.assertThat(TicketPolicy.canReadAgentAccess(Fixtures.staffA))
+                .isFalse();
+        org.assertj.core.api.Assertions.assertThat(TicketPolicy.canChangeAgentAccess(Fixtures.supervisorA))
+                .isTrue();
+        org.assertj.core.api.Assertions.assertThat(TicketPolicy.canChangeAgentAccess(Fixtures.staffA))
+                .isFalse();
+        Actor agentSupervisor = Actor.agent(
+                Fixtures.TENANT_A, Fixtures.SUPERVISOR_A, Role.SUPERVISOR, "c", java.util.Set.of("tickets:write"));
+        org.assertj.core.api.Assertions.assertThat(TicketPolicy.canChangeAgentAccess(agentSupervisor))
+                .isFalse();
+    }
 }

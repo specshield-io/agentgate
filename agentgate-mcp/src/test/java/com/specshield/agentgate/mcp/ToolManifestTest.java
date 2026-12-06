@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class ToolManifestTest {
 
     static List<McpSchema.Tool> tools() {
-        return new TicketTools(null, new McpProperties(null))
+        return new TicketTools(null, new McpProperties(null, null, null))
                 .tools().stream().map(AgentTool::toMcp).toList();
     }
 

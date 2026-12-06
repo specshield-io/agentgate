@@ -94,6 +94,8 @@ public class SecurityConfig {
                                     "/actuator/health/**",
                                     "/actuator/info",
                                     "/api/v1/meta",
+                                    // The tool hashes, public so MCP clients can verify them (rug-pull protection).
+                                    "/mcp-manifest",
                                     "/v3/api-docs",
                                     "/v3/api-docs/**",
                                     "/swagger-ui.html",

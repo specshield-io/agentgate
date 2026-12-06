@@ -42,6 +42,11 @@ record AgentTool(
      */
     record Output(Map<String, Object> structured, String summary) {}
 
+    /** Whether the tool changes data: write tools also count against the writes-per-minute limit. */
+    boolean write() {
+        return annotations == null || !Boolean.TRUE.equals(annotations.readOnlyHint());
+    }
+
     McpSchema.Tool toMcp() {
         return McpSchema.Tool.builder()
                 .name(name)

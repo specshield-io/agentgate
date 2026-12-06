@@ -1,5 +1,8 @@
 package com.specshield.agentgate.mcp;
 
+import com.specshield.agentgate.application.AgentAccessService;
+import com.specshield.agentgate.application.AgentAuditLog;
+import com.specshield.agentgate.application.AgentCall;
 import com.specshield.agentgate.application.Caller;
 import com.specshield.agentgate.application.Callers;
 import com.specshield.agentgate.application.CorrelationIds;
@@ -16,6 +19,9 @@ import com.specshield.agentgate.domain.TicketClosedException;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -23,7 +29,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -31,6 +36,8 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <ol>
  *   <li>the caller: a token that acts for a user of a tenant ({@code forbidden} otherwise), always as an AGENT;
+ *   <li>the tenant's kill switch ({@code disabled}; {@link AgentAccessService}, cached at most one second);
+ *   <li>the rate limits per client and user ({@code rate_limited} with {@code retry_after}; {@link AgentRateLimiter});
  *   <li>the tool's scope ({@code insufficient_scope});
  *   <li>the arguments against the tool's input schema ({@code validation});
  *   <li>for tools with an {@code idempotency_key}: replay a completed call with the same key and arguments, refuse the
@@ -39,23 +46,43 @@ import tools.jackson.databind.json.JsonMapper;
  * </ol>
  *
  * Expected failures become tool results with {@code isError: true} and {@code "<kind>: <message>"}; anything else is
- * logged with the correlation id and reported as {@code internal_error} without details.
+ * logged with the correlation id and reported as {@code internal_error} without details. Every call of a tenant's
+ * caller, whatever its outcome, writes one {@code agent_audit} row and feeds the anomaly signal.
  */
 @Component
 public class ToolExecutor {
 
     static final String IDEMPOTENCY_KEY = "idempotency_key";
+    static final String UNKNOWN_CLIENT = "unknown";
 
     private static final Logger log = LoggerFactory.getLogger(ToolExecutor.class);
-    private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
 
     private final Callers callers;
     private final IdempotencyService idempotency;
+    private final AgentAccessService agentAccess;
+    private final AgentRateLimiter rateLimiter;
+    private final SuspiciousActivityMonitor anomalies;
+    private final AgentAuditLog agentAudit;
+    private final Clock clock;
     private final JsonMapper json;
 
-    public ToolExecutor(Callers callers, IdempotencyService idempotency, JsonMapper json) {
+    @SuppressWarnings("java:S107") // one collaborator per guard, each with its own tests
+    public ToolExecutor(
+            Callers callers,
+            IdempotencyService idempotency,
+            AgentAccessService agentAccess,
+            AgentRateLimiter rateLimiter,
+            SuspiciousActivityMonitor anomalies,
+            AgentAuditLog agentAudit,
+            Clock clock,
+            JsonMapper json) {
         this.callers = callers;
         this.idempotency = idempotency;
+        this.agentAccess = agentAccess;
+        this.rateLimiter = rateLimiter;
+        this.anomalies = anomalies;
+        this.agentAudit = agentAudit;
+        this.clock = clock;
         this.json = json;
     }
 
@@ -71,28 +98,79 @@ public class ToolExecutor {
             AgentTool tool, ArgumentValidator validator, McpTransportContext context, Map<String, Object> arguments) {
         String correlationId = McpCallContext.correlationId(context);
         MDC.put(CorrelationIds.MDC_KEY, correlationId);
+        Instant start = clock.instant();
+        Map<String, Object> args = arguments == null ? Map.of() : arguments;
+        Caller caller = McpCallContext.caller(context).orElse(null);
+        ToolError.Kind failure = null;
         try {
-            Caller caller = McpCallContext.caller(context)
-                    .orElseThrow(() ->
-                            new ToolError(ToolError.Kind.FORBIDDEN, "This token does not act for a user of a tenant."));
-            if (!caller.scopes().contains(tool.scope())) {
-                throw new ToolError(
-                        ToolError.Kind.INSUFFICIENT_SCOPE,
-                        "The token lacks the scope " + tool.scope() + " that " + tool.name() + " needs.");
-            }
-            Map<String, Object> args = arguments == null ? Map.of() : arguments;
-            validator.validate(args);
-            Actor actor = actor(caller);
-            AgentTool.Output output = tool.idempotent()
-                    ? idempotent(tool, actor, caller, args)
-                    : tool.handler().handle(actor, args);
-            return success(output);
+            return success(run(tool, validator, caller, args));
         } catch (ToolError e) {
+            failure = e.kind();
             return error(e.kind(), e.getMessage());
         } catch (RuntimeException e) {
-            return mapped(tool, e, correlationId);
+            ToolError mapped = mapped(tool, e, correlationId);
+            failure = mapped.kind();
+            return error(mapped.kind(), mapped.getMessage());
         } finally {
+            afterCall(tool, caller, args, failure, start, correlationId);
             MDC.remove(CorrelationIds.MDC_KEY);
+        }
+    }
+
+    private AgentTool.Output run(AgentTool tool, ArgumentValidator validator, Caller caller, Map<String, Object> args) {
+        if (caller == null) {
+            throw new ToolError(ToolError.Kind.FORBIDDEN, "This token does not act for a user of a tenant.");
+        }
+        if (!agentAccess.enabled(caller.tenantId())) {
+            throw new ToolError(
+                    ToolError.Kind.DISABLED,
+                    "AI agent access is switched off for this company by a supervisor. Tell the user; do not retry"
+                            + " until a supervisor switches it on again.");
+        }
+        rateLimiter.acquire(caller, tool.write());
+        if (!caller.scopes().contains(tool.scope())) {
+            throw new ToolError(
+                    ToolError.Kind.INSUFFICIENT_SCOPE,
+                    "The token lacks the scope " + tool.scope() + " that " + tool.name() + " needs.");
+        }
+        validator.validate(args);
+        Actor actor = actor(caller);
+        return tool.idempotent()
+                ? idempotent(tool, actor, caller, args)
+                : tool.handler().handle(actor, args);
+    }
+
+    /** The agent audit row and the anomaly signal; neither may change the result the agent gets. */
+    private void afterCall(
+            AgentTool tool,
+            Caller caller,
+            Map<String, Object> args,
+            ToolError.Kind failure,
+            Instant start,
+            String correlationId) {
+        if (caller == null) {
+            log.warn("MCP tool {} called without a tenant caller (correlation id {})", tool.name(), correlationId);
+            return;
+        }
+        String clientId = caller.clientId() == null ? UNKNOWN_CLIENT : caller.clientId();
+        try {
+            if (failure != null) {
+                anomalies.observe(clientId, failure);
+            }
+            Instant end = clock.instant();
+            agentAudit.record(new AgentCall(
+                    caller.tenantId(),
+                    start,
+                    clientId,
+                    caller.userId(),
+                    tool.name(),
+                    ArgumentRedaction.sha256(args, json),
+                    json.writeValueAsString(ArgumentRedaction.redact(args)),
+                    failure == null ? "ok" : failure.code(),
+                    Math.max(0, Duration.between(start, end).toMillis()),
+                    correlationId));
+        } catch (RuntimeException e) {
+            log.error("Could not write the agent audit for {} (correlation id {})", tool.name(), correlationId, e);
         }
     }
 
@@ -155,23 +233,26 @@ public class ToolExecutor {
                 .build();
     }
 
-    private static McpSchema.CallToolResult mapped(AgentTool tool, RuntimeException e, String correlationId) {
+    private static ToolError mapped(AgentTool tool, RuntimeException e, String correlationId) {
         return switch (e) {
-            case InvalidInputException v -> error(ToolError.Kind.VALIDATION, v.getMessage() + ".");
-            case NotFoundException n -> error(ToolError.Kind.NOT_FOUND, "No such " + n.kind() + " is visible to you.");
-            case NotPermittedException n -> error(ToolError.Kind.FORBIDDEN, "Not permitted: " + n.getMessage() + ".");
-            case IllegalTransitionException t -> error(ToolError.Kind.INVALID_STATE, t.getMessage() + ".");
-            case TicketClosedException _ -> error(ToolError.Kind.INVALID_STATE, "The ticket is closed or cancelled.");
+            case InvalidInputException v -> new ToolError(ToolError.Kind.VALIDATION, v.getMessage() + ".");
+            case NotFoundException n ->
+                new ToolError(ToolError.Kind.NOT_FOUND, "No such " + n.kind() + " is visible to you.");
+            case NotPermittedException n -> new ToolError(ToolError.Kind.FORBIDDEN, capitalised(n.getMessage()) + ".");
+            case IllegalTransitionException t -> new ToolError(ToolError.Kind.INVALID_STATE, t.getMessage() + ".");
+            case TicketClosedException _ ->
+                new ToolError(ToolError.Kind.INVALID_STATE, "The ticket is closed or cancelled.");
             case StaleVersionException _ ->
-                error(ToolError.Kind.CONFLICT, "The ticket changed meanwhile; read it again and retry.");
+                new ToolError(ToolError.Kind.CONFLICT, "The ticket changed meanwhile; read it again and retry.");
             default -> {
                 log.error("MCP tool {} failed unexpectedly (correlation id {})", tool.name(), correlationId, e);
-                yield error(ToolError.Kind.INTERNAL_ERROR, "Unexpected error. Correlation id: " + correlationId + ".");
+                yield new ToolError(
+                        ToolError.Kind.INTERNAL_ERROR, "Unexpected error. Correlation id: " + correlationId + ".");
             }
         };
     }
 
-    Map<String, Object> toMap(Object value) {
-        return json.convertValue(value, MAP);
+    private static String capitalised(String message) {
+        return message.isEmpty() ? message : Character.toUpperCase(message.charAt(0)) + message.substring(1);
     }
 }

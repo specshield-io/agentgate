@@ -82,5 +82,7 @@ tools=$(curl -fsS -X POST "${app}/mcp" -H "Authorization: Bearer ${token}" -H 'C
   -H 'Accept: application/json, text/event-stream' -H 'MCP-Protocol-Version: 2025-11-25' -d "$tools_list" \
   | jq -r '.result.tools | length')
 [ "$tools" = "6" ] || { echo "::error::MCP tools/list returned ${tools} tools, expected 6"; exit 1; }
+matches=$(curl -fsS "${app}/mcp-manifest" | jq -r .matches_lock)
+[ "$matches" = "true" ] || { echo "::error::/mcp-manifest matches_lock=${matches}, expected true"; exit 1; }
 
-echo "Passed: healthy in ${healthy} s; /mcp is 401 with resource_metadata; with an MCP-audience token from the auth server, MCP initialize succeeds and tools/list returns the 6 tools"
+echo "Passed: healthy in ${healthy} s; /mcp is 401 with resource_metadata; with an MCP-audience token from the auth server, MCP initialize succeeds and tools/list returns the 6 tools; /mcp-manifest matches the lock"

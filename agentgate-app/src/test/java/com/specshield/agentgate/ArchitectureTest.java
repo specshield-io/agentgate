@@ -3,6 +3,7 @@ package com.specshield.agentgate;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.specshield.agentgate.application.AgentAccessService;
 import com.specshield.agentgate.application.ApprovalService;
 import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -123,10 +124,13 @@ class ArchitectureTest {
     }
 
     @Test
-    @DisplayName("AG-M08 no call path from agentgate-mcp reaches ApprovalService.approve or reject")
+    @DisplayName("AG-M08 no call path from agentgate-mcp reaches an approval decision or the agent kill switch")
     void noCallPathFromMcpToApprovalDecisions() {
-        Set<String> decisions =
-                Set.of(ApprovalService.class.getName() + ".approve", ApprovalService.class.getName() + ".reject");
+        // Deciding approvals, and switching agent access (a permission change), are for human supervisors only.
+        Set<String> decisions = Set.of(
+                ApprovalService.class.getName() + ".approve",
+                ApprovalService.class.getName() + ".reject",
+                AgentAccessService.class.getName() + ".change");
         Deque<List<JavaCodeUnit>> queue = new ArrayDeque<>();
         Set<JavaCodeUnit> seen = new HashSet<>();
         productionClasses.stream()
