@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AccessTokenCustomizer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.tokens</a> &gt; <span class="el_source">AccessTokenCustomizer.java</span></div><h1>AccessTokenCustomizer.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.tokens;
+
+import com.specshield.agentgate.auth.clients.ClientPolicy;
+import com.specshield.agentgate.auth.users.DemoPersonas;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
+import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationGrantAuthenticationToken;
+import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
+
+/**
+ * Shapes every JWT the server signs.
+ *
+ * &lt;ul&gt;
+ *   &lt;li&gt;{@code kid}: the current rotating key.
+ *   &lt;li&gt;Access tokens: {@code aud} = the requested resource (RFC 8707; for refresh, the resource of the original
+ *       authorization, and a different one is refused); {@code client_id}; for a person, {@code sub} = their user id
+ *       and {@code tenant_id} (the claims the resource server maps to a caller, ADR 0003); for the playground's client
+ *       credentials, the demo-public tenant's staff user (ADR 0008).
+ * &lt;/ul&gt;
+ */
+public class AccessTokenCustomizer implements OAuth2TokenCustomizer&lt;JwtEncodingContext&gt; {
+
+    public static final String TENANT_CLAIM = &quot;tenant_id&quot;;
+    public static final String CLIENT_CLAIM = &quot;client_id&quot;;
+
+    private final RotatingJwks keys;
+
+<span class="fc" id="L36">    public AccessTokenCustomizer(RotatingJwks keys) {</span>
+<span class="fc" id="L37">        this.keys = keys;</span>
+<span class="fc" id="L38">    }</span>
+
+    @Override
+    public void customize(JwtEncodingContext context) {
+<span class="fc" id="L42">        context.getJwsHeader().keyId(keys.currentKeyId());</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (!OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {</span>
+<span class="fc" id="L44">            return;</span>
+        }
+        String resource;
+        try {
+<span class="fc" id="L48">            resource = resource(context);</span>
+<span class="fc" id="L49">        } catch (ResourceIndicators.InvalidTargetException e) {</span>
+<span class="fc" id="L50">            throw new OAuth2AuthenticationException(ResourceIndicators.error(e.getMessage()));</span>
+<span class="fc" id="L51">        }</span>
+<span class="fc" id="L52">        context.getClaims()</span>
+<span class="fc" id="L53">                .audience(List.of(resource))</span>
+<span class="fc" id="L54">                .claim(CLIENT_CLAIM, context.getRegisteredClient().getClientId());</span>
+
+<span class="fc" id="L56">        Authentication principal = context.getPrincipal();</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType())) {</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">            if (ClientPolicy.PLAYGROUND.equals(context.getRegisteredClient().getClientId())) {</span>
+                // The playground acts for the public demo tenant's staff user, never a real company (ADR 0008).
+<span class="fc" id="L60">                context.getClaims()</span>
+<span class="fc" id="L61">                        .subject(DemoPersonas.DEMO_PUBLIC_OPERATOR.toString())</span>
+<span class="fc" id="L62">                        .claim(TENANT_CLAIM, DemoPersonas.DEMO_PUBLIC.toString());</span>
+            }
+        } else {
+<span class="fc" id="L65">            DemoPersonas.byUsername(principal.getName())</span>
+<span class="fc" id="L66">                    .ifPresent(p -&gt; context.getClaims()</span>
+<span class="fc" id="L67">                            .subject(p.userId().toString())</span>
+<span class="fc" id="L68">                            .claim(TENANT_CLAIM, p.tenantId().toString()));</span>
+        }
+<span class="fc" id="L70">    }</span>
+
+    private static String resource(JwtEncodingContext context) {
+        Map&lt;String, Object&gt; requested =
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">                context.getAuthorizationGrant() instanceof OAuth2AuthorizationGrantAuthenticationToken grant</span>
+<span class="fc" id="L75">                        ? grant.getAdditionalParameters()</span>
+<span class="pc" id="L76">                        : Map.of();</span>
+<span class="fc" id="L77">        AuthorizationGrantType type = context.getAuthorizationGrantType();</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (AuthorizationGrantType.CLIENT_CREDENTIALS.equals(type)) {</span>
+<span class="fc" id="L79">            return ResourceIndicators.required(requested, context.getRegisteredClient());</span>
+        }
+        // Authorization code and refresh: the resource fixed at authorization time; a token request may repeat it.
+<span class="fc" id="L82">        String authorized = authorizedResource(context.getAuthorization(), context);</span>
+<span class="fc" id="L83">        String inRequest = ResourceIndicators.single(requested);</span>
+<span class="fc bfc" id="L84" title="All 4 branches covered.">        if (inRequest != null &amp;&amp; !inRequest.equals(authorized)) {</span>
+<span class="fc" id="L85">            throw new ResourceIndicators.InvalidTargetException(</span>
+                    &quot;The token request names a different resource than the authorization.&quot;);
+        }
+<span class="fc" id="L88">        return authorized;</span>
+    }
+
+    private static String authorizedResource(OAuth2Authorization authorization, JwtEncodingContext context) {
+<span class="fc" id="L92">        Objects.requireNonNull(authorization, &quot;authorization&quot;);</span>
+<span class="fc" id="L93">        OAuth2AuthorizationRequest request = authorization.getAttribute(OAuth2AuthorizationRequest.class.getName());</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        Map&lt;String, Object&gt; parameters = request == null ? Map.of() : request.getAdditionalParameters();</span>
+<span class="fc" id="L95">        return ResourceIndicators.required(parameters, context.getRegisteredClient());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

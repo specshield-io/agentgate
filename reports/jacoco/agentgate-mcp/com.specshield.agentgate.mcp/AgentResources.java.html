@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AgentResources.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-mcp</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.mcp</a> &gt; <span class="el_source">AgentResources.java</span></div><h1>AgentResources.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.mcp;
+
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The two static resources: the ticket JSON Schema and the agent rules. Same content for every caller. */
+final class AgentResources {
+
+    static final String TICKET_SCHEMA_URI = &quot;agentgate://schema/ticket&quot;;
+    static final String AGENT_RULES_URI = &quot;agentgate://policies/agent-rules&quot;;
+
+    private AgentResources() {}
+
+    static McpStatelessServerFeatures.SyncResourceSpecification ticketSchema(JsonMapper json) {
+<span class="fc" id="L21">        String text = json.writerWithDefaultPrettyPrinter().writeValueAsString(ToolSchemas.TICKET);</span>
+<span class="fc" id="L22">        return text(</span>
+<span class="fc" id="L23">                McpSchema.Resource.builder()</span>
+<span class="fc" id="L24">                        .uri(TICKET_SCHEMA_URI)</span>
+<span class="fc" id="L25">                        .name(&quot;ticket-schema&quot;)</span>
+<span class="fc" id="L26">                        .title(&quot;Ticket JSON Schema&quot;)</span>
+<span class="fc" id="L27">                        .description(&quot;JSON Schema (2020-12) of a ticket as get_ticket returns it.&quot;)</span>
+<span class="fc" id="L28">                        .mimeType(&quot;application/schema+json&quot;)</span>
+<span class="fc" id="L29">                        .build(),</span>
+                text);
+    }
+
+    static McpStatelessServerFeatures.SyncResourceSpecification agentRules() {
+<span class="fc" id="L34">        return text(</span>
+<span class="fc" id="L35">                McpSchema.Resource.builder()</span>
+<span class="fc" id="L36">                        .uri(AGENT_RULES_URI)</span>
+<span class="fc" id="L37">                        .name(&quot;agent-rules&quot;)</span>
+<span class="fc" id="L38">                        .title(&quot;Rules for AI agents&quot;)</span>
+<span class="fc" id="L39">                        .description(&quot;What agents may and may not do in AgentGate, and how errors are reported.&quot;)</span>
+<span class="fc" id="L40">                        .mimeType(&quot;text/markdown&quot;)</span>
+<span class="fc" id="L41">                        .build(),</span>
+<span class="fc" id="L42">                classpath(&quot;mcp/agent-rules.md&quot;));</span>
+    }
+
+    private static McpStatelessServerFeatures.SyncResourceSpecification text(McpSchema.Resource resource, String text) {
+<span class="fc" id="L46">        return new McpStatelessServerFeatures.SyncResourceSpecification(</span>
+                resource,
+<span class="fc" id="L48">                (_, _) -&gt; new McpSchema.ReadResourceResult(</span>
+<span class="fc" id="L49">                        List.of(new McpSchema.TextResourceContents(resource.uri(), resource.mimeType(), text))));</span>
+    }
+
+    static String classpath(String path) {
+<span class="fc" id="L53">        try (InputStream in = AgentResources.class.getClassLoader().getResourceAsStream(path)) {</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">            if (in == null) {</span>
+<span class="nc" id="L55">                throw new IllegalStateException(&quot;missing class path resource &quot; + path);</span>
+            }
+<span class="fc" id="L57">            return new String(in.readAllBytes(), StandardCharsets.UTF_8);</span>
+<span class="nc" id="L58">        } catch (IOException e) {</span>
+<span class="nc" id="L59">            throw new UncheckedIOException(e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

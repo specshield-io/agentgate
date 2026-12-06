@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Ticket.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.domain</a> &gt; <span class="el_source">Ticket.java</span></div><h1>Ticket.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.domain;
+
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * A service ticket. Immutable: {@link TicketWorkflow} returns a changed copy together with its audit event.
+ *
+ * &lt;p&gt;Title, description and site address are written by end users and are &lt;strong&gt;untrusted data&lt;/strong&gt;. They are
+ * validated for length only, stored verbatim and never interpreted. Audit summaries never contain them.
+ *
+ * @param version the optimistic-locking version this copy was read at (0 for a ticket not stored yet)
+ * @param assignedTechnicianId null until assigned
+ */
+public record Ticket(
+        UUID id,
+        UUID tenantId,
+        TicketNumber number,
+        String title,
+        String description,
+        Priority priority,
+        String siteAddress,
+        UUID requesterId,
+        UUID assignedTechnicianId,
+        TicketStatus status,
+        long version,
+        Instant createdAt,
+        Instant updatedAt,
+        ActorRef createdBy) {
+
+    public static final int TITLE_MIN = 5;
+    public static final int TITLE_MAX = 120;
+    public static final int DESCRIPTION_MAX = 4_000;
+    public static final int SITE_ADDRESS_MAX = 200;
+    /** Most links (URLs) a description may contain. */
+    public static final int DESCRIPTION_MAX_LINKS = 20;
+
+<span class="fc" id="L39">    public Ticket {</span>
+<span class="fc" id="L40">        Objects.requireNonNull(id, &quot;id&quot;);</span>
+<span class="fc" id="L41">        Objects.requireNonNull(tenantId, &quot;tenantId&quot;);</span>
+<span class="fc" id="L42">        Objects.requireNonNull(number, &quot;number&quot;);</span>
+<span class="fc" id="L43">        title = Text.required(title, &quot;title&quot;, TITLE_MIN, TITLE_MAX);</span>
+<span class="fc" id="L44">        description = Text.maxLinks(</span>
+<span class="fc" id="L45">                Text.optional(description, &quot;description&quot;, DESCRIPTION_MAX), &quot;description&quot;, DESCRIPTION_MAX_LINKS);</span>
+<span class="fc" id="L46">        Objects.requireNonNull(priority, &quot;priority&quot;);</span>
+<span class="fc" id="L47">        siteAddress = Text.required(siteAddress, &quot;siteAddress&quot;, 1, SITE_ADDRESS_MAX);</span>
+<span class="fc" id="L48">        Objects.requireNonNull(requesterId, &quot;requesterId&quot;);</span>
+<span class="fc" id="L49">        Objects.requireNonNull(status, &quot;status&quot;);</span>
+<span class="fc" id="L50">        Objects.requireNonNull(createdAt, &quot;createdAt&quot;);</span>
+<span class="fc" id="L51">        Objects.requireNonNull(updatedAt, &quot;updatedAt&quot;);</span>
+<span class="fc" id="L52">        Objects.requireNonNull(createdBy, &quot;createdBy&quot;);</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (version &lt; 0) {</span>
+<span class="fc" id="L54">            throw new IllegalArgumentException(&quot;version must not be negative&quot;);</span>
+        }
+<span class="fc bfc" id="L56" title="All 6 branches covered.">        if (status != TicketStatus.NEW &amp;&amp; status != TicketStatus.CANCELLED &amp;&amp; assignedTechnicianId == null) {</span>
+<span class="fc" id="L57">            throw new IllegalArgumentException(&quot;a &quot; + status + &quot; ticket must have a technician&quot;);</span>
+        }
+<span class="fc" id="L59">    }</span>
+
+    Ticket withStatus(TicketStatus newStatus, Instant at) {
+<span class="fc" id="L62">        return new Ticket(</span>
+                id,
+                tenantId,
+                number,
+                title,
+                description,
+                priority,
+                siteAddress,
+                requesterId,
+                assignedTechnicianId,
+                newStatus,
+                version,
+                createdAt,
+                at,
+                createdBy);
+    }
+
+    Ticket withTechnician(UUID technicianId, TicketStatus newStatus, Instant at) {
+<span class="fc" id="L80">        return new Ticket(</span>
+                id,
+                tenantId,
+                number,
+                title,
+                description,
+                priority,
+                siteAddress,
+                requesterId,
+                technicianId,
+                newStatus,
+                version,
+                createdAt,
+                at,
+                createdBy);
+    }
+
+    /** Status and assignment only: safe to log and audit (no user-written text). */
+    String summary() {
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        return &quot;status=&quot; + status + (assignedTechnicianId == null ? &quot;&quot; : &quot;, technician=&quot; + assignedTechnicianId);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcFeatureFlags.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.persistence</a> &gt; <span class="el_source">JdbcFeatureFlags.java</span></div><h1>JdbcFeatureFlags.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.persistence;
+
+import com.specshield.agentgate.application.AgentAccess;
+import com.specshield.agentgate.application.FeatureFlags;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.ResultSetExtractor;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/** Feature flags by tenant; every statement names tenant_id. */
+@Component
+class JdbcFeatureFlags implements FeatureFlags {
+
+    static final String AGENT_ACCESS = &quot;agent_access_enabled&quot;;
+
+    private final JdbcClient jdbc;
+
+<span class="fc" id="L21">    JdbcFeatureFlags(JdbcClient jdbc) {</span>
+<span class="fc" id="L22">        this.jdbc = jdbc;</span>
+<span class="fc" id="L23">    }</span>
+
+    @Override
+    public Optional&lt;AgentAccess&gt; agentAccess(UUID tenantId) {
+<span class="fc" id="L27">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT enabled, updated_at, updated_by_user_id FROM feature_flags
+                        WHERE tenant_id = :tenantId AND flag = :flag&quot;&quot;&quot;)
+<span class="fc" id="L30">                .param(&quot;tenantId&quot;, tenantId)</span>
+<span class="fc" id="L31">                .param(&quot;flag&quot;, AGENT_ACCESS)</span>
+                // A result-set extractor, not a row mapper: (tenant_id, flag) is the primary key, so there is at most
+                // one
+                // row, and no unused row-number parameter (CodeQL java/unused-parameter also flags `_`).
+<span class="fc bfc" id="L35" title="All 2 branches covered.">                .query((ResultSetExtractor&lt;Optional&lt;AgentAccess&gt;&gt;) rs -&gt; rs.next()</span>
+<span class="fc" id="L36">                        ? Optional.of(new AgentAccess(</span>
+<span class="fc" id="L37">                                rs.getBoolean(&quot;enabled&quot;),</span>
+<span class="fc" id="L38">                                rs.getTimestamp(&quot;updated_at&quot;).toInstant(),</span>
+<span class="fc" id="L39">                                rs.getObject(&quot;updated_by_user_id&quot;, UUID.class)))</span>
+<span class="fc" id="L40">                        : Optional.empty());</span>
+    }
+
+    @Override
+    public void saveAgentAccess(UUID tenantId, boolean enabled, UUID userId, Instant at) {
+<span class="fc" id="L45">        jdbc.sql(&quot;&quot;&quot;</span>
+                        INSERT INTO feature_flags (tenant_id, flag, enabled, updated_at, updated_by_user_id)
+                        VALUES (:tenantId, :flag, :enabled, :at, :userId)
+                        ON CONFLICT (tenant_id, flag) DO UPDATE
+                        SET enabled = EXCLUDED.enabled, updated_at = EXCLUDED.updated_at,
+                            updated_by_user_id = EXCLUDED.updated_by_user_id&quot;&quot;&quot;)
+<span class="fc" id="L51">                .param(&quot;tenantId&quot;, tenantId)</span>
+<span class="fc" id="L52">                .param(&quot;flag&quot;, AGENT_ACCESS)</span>
+<span class="fc" id="L53">                .param(&quot;enabled&quot;, enabled)</span>
+<span class="fc" id="L54">                .param(&quot;at&quot;, Timestamp.from(at))</span>
+<span class="fc" id="L55">                .param(&quot;userId&quot;, userId)</span>
+<span class="fc" id="L56">                .update();</span>
+<span class="fc" id="L57">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

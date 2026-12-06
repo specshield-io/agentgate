@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ClientPolicy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.clients</a> &gt; <span class="el_source">ClientPolicy.java</span></div><h1>ClientPolicy.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.clients;
+
+import com.specshield.agentgate.auth.config.AuthProperties;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
+import org.springframework.security.oauth2.core.oidc.OidcScopes;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
+import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
+import org.springframework.security.oauth2.server.authorization.settings.OAuth2TokenFormat;
+import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
+import org.springframework.stereotype.Component;
+
+/**
+ * How AgentGate's clients are set up. Every client is limited to the resources it may get tokens for (RFC 8707), to
+ * the three ticket scopes, and to JWT access tokens of 10 minutes with rotating refresh tokens.
+ *
+ * &lt;ul&gt;
+ *   &lt;li&gt;{@value #PORTAL}: the first-party portal. Public client, authorization code + PKCE, no consent screen, tokens
+ *       for the REST API only. Tokens from this client are HUMAN (resource server: {@code human-client-ids}).
+ *   &lt;li&gt;{@value #PLAYGROUND}: the playground backend. Confidential, client credentials, tokens for the MCP endpoint
+ *       with read and write scopes only (no assign), acting for the demo-public tenant's staff user (ADR 0008).
+ *   &lt;li&gt;MCP clients (Claude, Cursor, MCP Inspector...), registered dynamically or by metadata document: authorization
+ *       code + PKCE, consent required, tokens for the MCP endpoint only. Always AGENT.
+ * &lt;/ul&gt;
+ */
+@Component
+public class ClientPolicy {
+
+    public static final String PORTAL = &quot;agentgate-portal&quot;;
+    public static final String PLAYGROUND = &quot;agentgate-playground&quot;;
+
+    /** The playground's agent may read and write but never assign: canned task 4 shows the refusal. */
+<span class="fc" id="L37">    public static final Set&lt;String&gt; PLAYGROUND_SCOPES = Set.of(Scopes.READ, Scopes.WRITE);</span>
+
+    /** Client setting: the resource identifiers the client may request tokens for. */
+    public static final String ALLOWED_RESOURCES = &quot;settings.client.agentgate.allowed-resources&quot;;
+
+    private final AuthProperties properties;
+
+<span class="fc" id="L44">    public ClientPolicy(AuthProperties properties) {</span>
+<span class="fc" id="L45">        this.properties = properties;</span>
+<span class="fc" id="L46">    }</span>
+
+    public RegisteredClient portal() {
+<span class="fc" id="L49">        return RegisteredClient.withId(PORTAL)</span>
+<span class="fc" id="L50">                .clientId(PORTAL)</span>
+<span class="fc" id="L51">                .clientName(&quot;AgentGate portal&quot;)</span>
+<span class="fc" id="L52">                .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)</span>
+<span class="fc" id="L53">                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)</span>
+<span class="fc" id="L54">                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)</span>
+<span class="fc" id="L55">                .redirectUris(uris -&gt; uris.addAll(properties.portalRedirectUris()))</span>
+<span class="fc" id="L56">                .postLogoutRedirectUris(uris -&gt; uris.addAll(properties.portalPostLogoutRedirectUris()))</span>
+                // openid: an ID token, so the portal can end the sign-in session when switching persona.
+<span class="fc" id="L58">                .scope(OidcScopes.OPENID)</span>
+<span class="fc" id="L59">                .scopes(s -&gt; s.addAll(Scopes.ALL))</span>
+<span class="fc" id="L60">                .clientSettings(</span>
+<span class="fc" id="L61">                        clientSettings(false, Set.of(properties.resources().api())))</span>
+<span class="fc" id="L62">                .tokenSettings(tokenSettings())</span>
+<span class="fc" id="L63">                .build();</span>
+    }
+
+    public RegisteredClient playground(String encodedSecret) {
+<span class="fc" id="L67">        return RegisteredClient.withId(PLAYGROUND)</span>
+<span class="fc" id="L68">                .clientId(PLAYGROUND)</span>
+<span class="fc" id="L69">                .clientName(&quot;AgentGate playground backend&quot;)</span>
+<span class="fc" id="L70">                .clientSecret(encodedSecret)</span>
+<span class="fc" id="L71">                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)</span>
+<span class="fc" id="L72">                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)</span>
+<span class="fc" id="L73">                .scopes(s -&gt; s.addAll(PLAYGROUND_SCOPES))</span>
+<span class="fc" id="L74">                .clientSettings(</span>
+<span class="fc" id="L75">                        clientSettings(false, Set.of(properties.resources().mcp())))</span>
+<span class="fc" id="L76">                .tokenSettings(tokenSettings())</span>
+<span class="fc" id="L77">                .build();</span>
+    }
+
+    /**
+     * Applies the MCP client policy to a client that registered itself or was read from a metadata document: only
+     * authorization code (+ refresh), PKCE and consent always, ticket scopes only, tokens for the MCP endpoint only.
+     */
+    public RegisteredClient mcpClient(RegisteredClient requested) {
+<span class="fc" id="L85">        Set&lt;String&gt; scopes = new HashSet&lt;&gt;(requested.getScopes());</span>
+<span class="fc" id="L86">        scopes.retainAll(Scopes.ALL);</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (scopes.isEmpty()) {</span>
+<span class="fc" id="L88">            scopes.addAll(Scopes.ALL);</span>
+        }
+<span class="fc" id="L90">        return RegisteredClient.from(requested)</span>
+<span class="fc" id="L91">                .authorizationGrantTypes(types -&gt; {</span>
+<span class="fc" id="L92">                    types.clear();</span>
+<span class="fc" id="L93">                    types.add(AuthorizationGrantType.AUTHORIZATION_CODE);</span>
+<span class="fc" id="L94">                    types.add(AuthorizationGrantType.REFRESH_TOKEN);</span>
+<span class="fc" id="L95">                })</span>
+<span class="fc" id="L96">                .scopes(s -&gt; {</span>
+<span class="fc" id="L97">                    s.clear();</span>
+<span class="fc" id="L98">                    s.addAll(scopes);</span>
+<span class="fc" id="L99">                })</span>
+<span class="fc" id="L100">                .clientSettings(</span>
+<span class="fc" id="L101">                        clientSettings(true, Set.of(properties.resources().mcp())))</span>
+<span class="fc" id="L102">                .tokenSettings(tokenSettings())</span>
+<span class="fc" id="L103">                .build();</span>
+    }
+
+    /** A new, empty registration for an MCP client with a generated id (used for metadata documents). */
+    public static RegisteredClient.Builder newMcpClient(String id, String clientId) {
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        return RegisteredClient.withId(id == null ? UUID.randomUUID().toString() : id)</span>
+<span class="fc" id="L109">                .clientId(clientId);</span>
+    }
+
+    @SuppressWarnings(&quot;unchecked&quot;)
+    public static Set&lt;String&gt; allowedResources(RegisteredClient client) {
+<span class="fc" id="L114">        Object value = client.getClientSettings().getSetting(ALLOWED_RESOURCES);</span>
+<span class="pc bpc" id="L115" title="1 of 2 branches missed.">        return value instanceof Collection&lt;?&gt; c ? Set.copyOf((Collection&lt;String&gt;) c) : Set.of();</span>
+    }
+
+    private static ClientSettings clientSettings(boolean consent, Set&lt;String&gt; resources) {
+<span class="fc" id="L119">        return ClientSettings.builder()</span>
+<span class="fc" id="L120">                .requireProofKey(true)</span>
+<span class="fc" id="L121">                .requireAuthorizationConsent(consent)</span>
+<span class="fc" id="L122">                .setting(ALLOWED_RESOURCES, Set.copyOf(resources))</span>
+<span class="fc" id="L123">                .build();</span>
+    }
+
+    private TokenSettings tokenSettings() {
+<span class="fc" id="L127">        return TokenSettings.builder()</span>
+<span class="fc" id="L128">                .accessTokenFormat(OAuth2TokenFormat.SELF_CONTAINED)</span>
+<span class="fc" id="L129">                .accessTokenTimeToLive(properties.accessTokenTtl())</span>
+<span class="fc" id="L130">                .refreshTokenTimeToLive(properties.refreshTokenTtl())</span>
+<span class="fc" id="L131">                .reuseRefreshTokens(false)</span>
+<span class="fc" id="L132">                .build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

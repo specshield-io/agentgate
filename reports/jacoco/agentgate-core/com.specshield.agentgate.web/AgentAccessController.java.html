@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AgentAccessController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.web</a> &gt; <span class="el_source">AgentAccessController.java</span></div><h1>AgentAccessController.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.web;
+
+import com.specshield.agentgate.application.AgentAccess;
+import com.specshield.agentgate.application.AgentAccessService;
+import com.specshield.agentgate.domain.Actor;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The agent kill switch of the caller's tenant. Supervisors read it; only a human supervisor (the portal) changes it.
+ * While it is off, every MCP tool call answers {@code disabled}.
+ */
+@RestController
+@RequestMapping(path = &quot;/api/v1/settings/agent-access&quot;, produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = &quot;Settings&quot;)
+@SecurityRequirement(name = &quot;bearer&quot;)
+class AgentAccessController {
+
+    private final AgentAccessService access;
+
+<span class="fc" id="L33">    AgentAccessController(AgentAccessService access) {</span>
+<span class="fc" id="L34">        this.access = access;</span>
+<span class="fc" id="L35">    }</span>
+
+    @GetMapping
+    @Operation(summary = &quot;Whether AI agents may act for this company (supervisors)&quot;)
+    AgentAccessResponse getAgentAccess(Actor actor) {
+<span class="fc" id="L40">        return AgentAccessResponse.of(access.get(actor));</span>
+    }
+
+    @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = &quot;Switch AI agent access on or off (human supervisors); takes effect within one second&quot;)
+    AgentAccessResponse changeAgentAccess(Actor actor, @Valid @RequestBody AgentAccessRequest body) {
+<span class="fc" id="L46">        return AgentAccessResponse.of(access.change(actor, body.enabled()));</span>
+    }
+
+<span class="fc" id="L49">    record AgentAccessRequest(@NotNull Boolean enabled) {}</span>
+
+<span class="fc" id="L51">    record AgentAccessResponse(</span>
+            boolean enabled,
+            @Schema(nullable = true) Instant updatedAt,
+            @Schema(nullable = true) UUID updatedBy) {
+        static AgentAccessResponse of(AgentAccess a) {
+<span class="fc" id="L56">            return new AgentAccessResponse(a.enabled(), a.updatedAt(), a.updatedBy());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

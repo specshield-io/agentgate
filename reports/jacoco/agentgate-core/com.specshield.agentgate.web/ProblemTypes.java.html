@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProblemTypes.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.web</a> &gt; <span class="el_source">ProblemTypes.java</span></div><h1>ProblemTypes.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.web;
+
+import java.net.URI;
+
+/**
+ * Stable RFC 9457 problem type identifiers. They are URNs on purpose: they identify an error kind without pointing at a
+ * web page that does not exist. Clients branch on {@code type}, never on {@code title} or {@code detail}. Add a constant
+ * for a new error kind; never reuse one for a different meaning.
+ */
+public final class ProblemTypes {
+
+    public static final String PREFIX = &quot;urn:agentgate:problem:&quot;;
+
+    /** OpenAPI component describing these problems (registered by config.OpenApiConfig). */
+    public static final String SCHEMA_NAME = &quot;Problem&quot;;
+
+    public static final String SCHEMA_REF = &quot;#/components/schemas/&quot; + SCHEMA_NAME;
+
+<span class="fc" id="L19">    public static final URI VALIDATION = of(&quot;validation-error&quot;);</span>
+<span class="fc" id="L20">    public static final URI MALFORMED_REQUEST = of(&quot;malformed-request&quot;);</span>
+<span class="fc" id="L21">    public static final URI INVALID_PARAMETER = of(&quot;invalid-parameter&quot;);</span>
+<span class="fc" id="L22">    public static final URI MISSING_HEADER = of(&quot;missing-request-header&quot;);</span>
+<span class="fc" id="L23">    public static final URI UNAUTHORIZED = of(&quot;unauthorized&quot;);</span>
+<span class="fc" id="L24">    public static final URI FORBIDDEN = of(&quot;forbidden&quot;);</span>
+<span class="fc" id="L25">    public static final URI NOT_FOUND = of(&quot;not-found&quot;);</span>
+<span class="fc" id="L26">    public static final URI METHOD_NOT_ALLOWED = of(&quot;method-not-allowed&quot;);</span>
+<span class="fc" id="L27">    public static final URI NOT_ACCEPTABLE = of(&quot;not-acceptable&quot;);</span>
+<span class="fc" id="L28">    public static final URI UNSUPPORTED_MEDIA_TYPE = of(&quot;unsupported-media-type&quot;);</span>
+<span class="fc" id="L29">    public static final URI CONFLICT = of(&quot;conflict&quot;);</span>
+    /** The command is not allowed in the ticket's current status (or the ticket is closed). */
+<span class="fc" id="L31">    public static final URI INVALID_STATE = of(&quot;invalid-state&quot;);</span>
+    /** The caller's copy of the ticket is outdated (optimistic locking). */
+<span class="fc" id="L33">    public static final URI STALE_VERSION = of(&quot;stale-version&quot;);</span>
+
+<span class="fc" id="L35">    public static final URI ALREADY_DECIDED = of(&quot;already-decided&quot;);</span>
+<span class="fc" id="L36">    public static final URI INVALID_IDEMPOTENCY_KEY = of(&quot;invalid-idempotency-key&quot;);</span>
+<span class="fc" id="L37">    public static final URI IDEMPOTENCY_KEY_REUSE = of(&quot;idempotency-key-reuse&quot;);</span>
+<span class="fc" id="L38">    public static final URI IDEMPOTENCY_IN_PROGRESS = of(&quot;idempotency-in-progress&quot;);</span>
+<span class="fc" id="L39">    public static final URI PAYLOAD_TOO_LARGE = of(&quot;payload-too-large&quot;);</span>
+<span class="fc" id="L40">    public static final URI TOO_MANY_REQUESTS = of(&quot;too-many-requests&quot;);</span>
+    /** The playground spent its daily budget (B7): 429 until 00:00 UTC, with a link to the recorded run. */
+<span class="fc" id="L42">    public static final URI PLAYGROUND_RESTING = of(&quot;playground-resting&quot;);</span>
+    /** The playground's human check (Cloudflare Turnstile) is missing or did not pass (B7). */
+<span class="fc" id="L44">    public static final URI VERIFICATION_FAILED = of(&quot;verification-failed&quot;);</span>
+    /** The playground is switched off, or a service it needs (Turnstile, the token endpoint) did not answer (B7). */
+<span class="fc" id="L46">    public static final URI SERVICE_UNAVAILABLE = of(&quot;service-unavailable&quot;);</span>
+
+<span class="fc" id="L48">    public static final URI INTERNAL_ERROR = of(&quot;internal-error&quot;);</span>
+<span class="fc" id="L49">    public static final URI HTTP_ERROR = of(&quot;http-error&quot;);</span>
+
+    private ProblemTypes() {}
+
+    /** The type for a status that has no more specific kind. */
+    public static URI forStatus(int status) {
+<span class="fc bfc" id="L55" title="All 10 branches covered.">        return switch (status) {</span>
+<span class="fc" id="L56">            case 400 -&gt; MALFORMED_REQUEST;</span>
+<span class="fc" id="L57">            case 401 -&gt; UNAUTHORIZED;</span>
+<span class="fc" id="L58">            case 403 -&gt; FORBIDDEN;</span>
+<span class="fc" id="L59">            case 404 -&gt; NOT_FOUND;</span>
+<span class="fc" id="L60">            case 405 -&gt; METHOD_NOT_ALLOWED;</span>
+<span class="fc" id="L61">            case 406 -&gt; NOT_ACCEPTABLE;</span>
+<span class="fc" id="L62">            case 409 -&gt; CONFLICT;</span>
+<span class="fc" id="L63">            case 415 -&gt; UNSUPPORTED_MEDIA_TYPE;</span>
+<span class="fc" id="L64">            case 429 -&gt; TOO_MANY_REQUESTS;</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            default -&gt; status &gt;= 500 ? INTERNAL_ERROR : HTTP_ERROR;</span>
+        };
+    }
+
+    private static URI of(String slug) {
+<span class="fc" id="L70">        return URI.create(PREFIX + slug);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

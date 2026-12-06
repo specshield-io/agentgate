@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AgentGateClientRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.clients</a> &gt; <span class="el_source">AgentGateClientRepository.java</span></div><h1>AgentGateClientRepository.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.clients;
+
+import com.specshield.agentgate.auth.config.AuthProperties;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+
+/**
+ * Where clients come from, in order: the two first-party clients (portal, playground), clients registered dynamically
+ * (RFC 7591; kept in memory, the oldest evicted beyond the configured maximum), and client ids that are metadata
+ * document URLs (fetched on demand, see {@link ClientMetadataDocuments}).
+ *
+ * &lt;p&gt;Known limitation (demo): dynamic registrations live in memory, so a restart forgets them and those MCP clients must
+ * register again. Metadata-document clients are unaffected.
+ */
+public class AgentGateClientRepository implements RegisteredClientRepository {
+
+    private final Map&lt;String, RegisteredClient&gt; firstParty;
+    private final Map&lt;String, RegisteredClient&gt; dynamicById;
+<span class="fc" id="L23">    private final Map&lt;String, String&gt; dynamicIdByClientId = new LinkedHashMap&lt;&gt;();</span>
+    private final ClientMetadataDocuments documents;
+
+    public AgentGateClientRepository(
+            ClientPolicy policy,
+            String playgroundSecret,
+            AuthProperties.DynamicClients dynamicClients,
+<span class="fc" id="L30">            ClientMetadataDocuments documents) {</span>
+<span class="fc" id="L31">        this.firstParty = new ConcurrentHashMap&lt;&gt;(Map.of(</span>
+<span class="fc" id="L32">                ClientPolicy.PORTAL, policy.portal(), ClientPolicy.PLAYGROUND, policy.playground(playgroundSecret)));</span>
+<span class="fc" id="L33">        int max = dynamicClients.max();</span>
+<span class="fc" id="L34">        this.dynamicById = new LinkedHashMap&lt;&gt;(16, 0.75f, true) {</span>
+            @Override
+            protected boolean removeEldestEntry(Map.Entry&lt;String, RegisteredClient&gt; eldest) {
+<span class="fc bfc" id="L37" title="All 2 branches covered.">                if (size() &gt; max) {</span>
+<span class="fc" id="L38">                    dynamicIdByClientId.remove(eldest.getValue().getClientId());</span>
+<span class="fc" id="L39">                    return true;</span>
+                }
+<span class="fc" id="L41">                return false;</span>
+            }
+        };
+<span class="fc" id="L44">        this.documents = documents;</span>
+<span class="fc" id="L45">    }</span>
+
+    /**
+     * Stores a dynamic registration, or an update of a first-party client by Spring Authorization Server itself (it
+     * re-saves a client to upgrade the stored secret's hash, e.g. from {@code {noop}} to bcrypt).
+     */
+    @Override
+    public synchronized void save(RegisteredClient client) {
+<span class="fc" id="L53">        RegisteredClient existing = firstParty.get(client.getClientId());</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (existing != null) {</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">            if (!existing.getId().equals(client.getId())) {</span>
+<span class="fc" id="L56">                throw new IllegalArgumentException(&quot;this client id cannot be registered&quot;);</span>
+            }
+<span class="fc" id="L58">            firstParty.put(client.getClientId(), client);</span>
+<span class="fc" id="L59">            return;</span>
+        }
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        if (ClientMetadataDocuments.isMetadataUrl(client.getClientId())) {</span>
+<span class="fc" id="L62">            throw new IllegalArgumentException(&quot;this client id cannot be registered&quot;);</span>
+        }
+<span class="fc" id="L64">        dynamicById.put(client.getId(), client);</span>
+<span class="fc" id="L65">        dynamicIdByClientId.put(client.getClientId(), client.getId());</span>
+<span class="fc" id="L66">    }</span>
+
+    @Override
+    public RegisteredClient findById(String id) {
+<span class="fc" id="L70">        RegisteredClient client = firstParty.get(id);</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (client != null) {</span>
+<span class="fc" id="L72">            return client;</span>
+        }
+<span class="fc" id="L74">        synchronized (this) {</span>
+<span class="fc" id="L75">            client = dynamicById.get(id);</span>
+<span class="fc" id="L76">        }</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        return client != null ? client : metadataDocument(id).orElse(null);</span>
+    }
+
+    @Override
+    public RegisteredClient findByClientId(String clientId) {
+<span class="fc" id="L82">        RegisteredClient client = firstParty.get(clientId);</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (client != null) {</span>
+<span class="fc" id="L84">            return client;</span>
+        }
+<span class="fc" id="L86">        synchronized (this) {</span>
+<span class="fc" id="L87">            String id = dynamicIdByClientId.get(clientId);</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">            client = id == null ? null : dynamicById.get(id);</span>
+<span class="fc" id="L89">        }</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        return client != null ? client : metadataDocument(clientId).orElse(null);</span>
+    }
+
+    private Optional&lt;RegisteredClient&gt; metadataDocument(String clientId) {
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        return documents == null ? Optional.empty() : documents.resolve(clientId);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

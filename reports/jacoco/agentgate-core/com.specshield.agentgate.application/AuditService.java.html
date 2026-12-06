@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuditService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.application</a> &gt; <span class="el_source">AuditService.java</span></div><h1>AuditService.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.application;
+
+import com.specshield.agentgate.domain.Actor;
+import com.specshield.agentgate.domain.ActorType;
+import com.specshield.agentgate.domain.AuditEvent;
+import com.specshield.agentgate.domain.NotPermittedException;
+import com.specshield.agentgate.domain.TicketPolicy;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Reading the audit trail of the caller's tenant (supervisors). There is no way to change it. */
+@Service
+public class AuditService {
+
+    private final AuditLog audit;
+
+<span class="fc" id="L19">    public AuditService(AuditLog audit) {</span>
+<span class="fc" id="L20">        this.audit = audit;</span>
+<span class="fc" id="L21">    }</span>
+
+    @Transactional(readOnly = true)
+    public PageResult&lt;AuditEvent&gt; search(Actor actor, UUID ticketId, ActorType actorType, PageQuery page) {
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        if (!TicketPolicy.canReadAudit(actor)) {</span>
+<span class="fc" id="L26">            throw new NotPermittedException(&quot;read audit trail&quot;);</span>
+        }
+<span class="fc" id="L28">        return audit.search(actor.tenantId(), ticketId, actorType, page);</span>
+    }
+
+    /** Upper bound for one CSV export of the audit trail. */
+    public static final int MAX_EXPORT_ROWS = 10_000;
+
+    /** The newest events (up to {@value #MAX_EXPORT_ROWS}), newest first, with the same filters as search. */
+    @Transactional(readOnly = true)
+    public List&lt;AuditEvent&gt; export(Actor actor, UUID ticketId, ActorType actorType) {
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        if (!TicketPolicy.canReadAudit(actor)) {</span>
+<span class="fc" id="L38">            throw new NotPermittedException(&quot;export audit trail&quot;);</span>
+        }
+<span class="fc" id="L40">        return audit.export(actor.tenantId(), ticketId, actorType, MAX_EXPORT_ROWS);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

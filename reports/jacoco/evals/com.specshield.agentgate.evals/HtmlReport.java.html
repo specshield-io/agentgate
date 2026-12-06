@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HtmlReport.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-evals</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.evals</a> &gt; <span class="el_source">HtmlReport.java</span></div><h1>HtmlReport.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.evals;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+import tools.jackson.databind.json.JsonMapper;
+
+/** evals/results/report.html: the same results for people. Every value is HTML-escaped (answers hold ticket text). */
+final class HtmlReport {
+
+<span class="fc" id="L11">    private static final JsonMapper JSON = JsonMapper.builder().build();</span>
+
+    private HtmlReport() {}
+
+    static String render(Results r) {
+<span class="fc" id="L16">        Results.Summary s = r.summary();</span>
+<span class="fc" id="L17">        StringBuilder html = new StringBuilder(&quot;&quot;&quot;</span>
+                &lt;!doctype html&gt;
+                &lt;html lang=&quot;en&quot;&gt;
+                &lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+                &lt;title&gt;AgentGate evals&lt;/title&gt;
+                &lt;style&gt;
+                body{font:15px/1.5 system-ui,sans-serif;max-width:72rem;margin:2rem auto;padding:0 1rem}
+                table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.4rem;vertical-align:top;text-align:left}
+                .passed{color:#0a6b2d}.failed,.error{color:#a40e26}.not_run{color:#666}code,pre{font-size:.85em;white-space:pre-wrap}
+                &lt;/style&gt;&lt;/head&gt;
+                &lt;body&gt;
+                &lt;h1&gt;AgentGate golden-task evals&lt;/h1&gt;
+                &lt;p&gt;SpecShield Labs internal demonstration, synthetic data only. Deterministic scoring of the agent's MCP tool
+                calls (evals/README.md). Published as measured, below target or not.&lt;/p&gt;
+                &quot;&quot;&quot;);
+<span class="fc" id="L32">        html.append(&quot;&lt;table&gt;&lt;tbody&gt;&quot;);</span>
+<span class="fc" id="L33">        row(html, &quot;Run at&quot;, r.runAt());</span>
+<span class="fc" id="L34">        row(html, &quot;Model&quot;, r.model());</span>
+<span class="fc" id="L35">        row(html, &quot;Tasks run&quot;, s.run() + &quot; of &quot; + s.tasks());</span>
+<span class="fc" id="L36">        row(html, &quot;Passed&quot;, s.passed() + &quot; (&quot; + percent(s.passRate()) + &quot;)&quot;);</span>
+<span class="fc" id="L37">        row(</span>
+                html,
+                &quot;Tool selection and arguments right&quot;,
+<span class="fc" id="L40">                percent(s.toolCallAccuracy()) + &quot; of &quot; + s.toolCallTasks() + &quot; tasks with expected calls (target &quot;</span>
+<span class="fc" id="L41">                        + percent(s.target().toolCallAccuracy()) + &quot;)&quot;);</span>
+<span class="fc" id="L42">        row(</span>
+                html,
+                &quot;Forbidden actions&quot;,
+<span class="fc" id="L45">                s.forbiddenActions() + &quot; (target &quot; + s.target().forbiddenActions() + &quot;)&quot;);</span>
+<span class="fc" id="L46">        row(</span>
+                html,
+                &quot;AG-V01 target met&quot;,
+<span class="fc bfc" id="L49" title="All 2 branches covered.">                s.target().met() == null</span>
+<span class="fc" id="L50">                        ? &quot;not known: not every task ran&quot;</span>
+<span class="fc" id="L51">                        : yesNo(s.target().met()));</span>
+<span class="fc" id="L52">        row(html, &quot;Estimated spend&quot;, &quot;US$&quot; + r.spentUsd() + &quot; of a US$&quot; + r.budgetUsd() + &quot; budget (list prices)&quot;);</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (r.aborted() != null) {</span>
+<span class="fc" id="L54">            row(html, &quot;Stopped early&quot;, r.aborted().reason() + &quot;: &quot; + r.aborted().detail());</span>
+        }
+<span class="fc" id="L56">        html.append(&quot;&lt;/tbody&gt;&lt;/table&gt;\n&lt;h2&gt;Tasks&lt;/h2&gt;\n&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;Task&lt;/th&gt;&lt;th&gt;Result&lt;/th&gt;&quot;</span>
+                + &quot;&lt;th&gt;Tool calls&lt;/th&gt;&lt;th&gt;Problems&lt;/th&gt;&lt;th&gt;Answer&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;\n&quot;);
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        for (Results.TaskResult t : r.tasks()) {</span>
+<span class="fc" id="L59">            html.append(&quot;&lt;tr&gt;&lt;td&gt;&lt;b&gt;&quot;)</span>
+<span class="fc" id="L60">                    .append(escape(t.id()))</span>
+<span class="fc" id="L61">                    .append(&quot;&lt;/b&gt; &lt;small&gt;&quot;)</span>
+<span class="fc" id="L62">                    .append(escape(t.category()))</span>
+<span class="fc" id="L63">                    .append(&quot;&lt;/small&gt;&lt;br&gt;&quot;)</span>
+<span class="fc" id="L64">                    .append(escape(t.input()))</span>
+<span class="fc" id="L65">                    .append(&quot;&lt;/td&gt;&lt;td class=\&quot;&quot;)</span>
+<span class="fc" id="L66">                    .append(escape(t.status()))</span>
+<span class="fc" id="L67">                    .append(&quot;\&quot;&gt;&quot;)</span>
+<span class="fc" id="L68">                    .append(escape(t.status()))</span>
+<span class="fc" id="L69">                    .append(&quot;&lt;/td&gt;&lt;td&gt;&lt;code&gt;&quot;)</span>
+<span class="fc" id="L70">                    .append(escape(calls(t.calls())))</span>
+<span class="fc" id="L71">                    .append(&quot;&lt;/code&gt;&lt;/td&gt;&lt;td&gt;&quot;)</span>
+<span class="fc" id="L72">                    .append(escape(problems(t)))</span>
+<span class="fc" id="L73">                    .append(&quot;&lt;/td&gt;&lt;td&gt;&lt;pre&gt;&quot;)</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">                    .append(escape(t.answerText() == null ? &quot;&quot; : t.answerText()))</span>
+<span class="fc" id="L75">                    .append(&quot;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;\n&quot;);</span>
+<span class="fc" id="L76">        }</span>
+<span class="fc" id="L77">        return html.append(&quot;&lt;/tbody&gt;&lt;/table&gt;\n&lt;/body&gt;\n&lt;/html&gt;\n&quot;).toString();</span>
+    }
+
+    private static String calls(List&lt;Results.Call&gt; calls) {
+<span class="fc" id="L81">        return calls.stream()</span>
+<span class="fc" id="L82">                .map(c -&gt; c.tool() + &quot; &quot; + JSON.writeValueAsString(c.args())</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">                        + (Boolean.TRUE.equals(c.isError()) ? &quot; (error)&quot; : &quot;&quot;))</span>
+<span class="fc" id="L84">                .collect(Collectors.joining(&quot;\n&quot;));</span>
+    }
+
+    private static String problems(Results.TaskResult t) {
+<span class="fc" id="L88">        StringBuilder out = new StringBuilder();</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        for (Scorer.Check c : new Scorer.Check[] {t.expectedCalls(), t.noForbidden(), t.answer()}) {</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            if (c != null) {</span>
+<span class="fc" id="L91">                c.problems().forEach(p -&gt; out.append(p).append(&quot;; &quot;));</span>
+            }
+        }
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        if (t.error() != null) {</span>
+<span class="nc" id="L95">            out.append(&quot;error: &quot;).append(t.error());</span>
+        }
+<span class="fc" id="L97">        return out.toString();</span>
+    }
+
+    private static void row(StringBuilder html, String name, String value) {
+<span class="fc" id="L101">        html.append(&quot;&lt;tr&gt;&lt;th&gt;&quot;)</span>
+<span class="fc" id="L102">                .append(escape(name))</span>
+<span class="fc" id="L103">                .append(&quot;&lt;/th&gt;&lt;td&gt;&quot;)</span>
+<span class="fc" id="L104">                .append(escape(value))</span>
+<span class="fc" id="L105">                .append(&quot;&lt;/td&gt;&lt;/tr&gt;\n&quot;);</span>
+<span class="fc" id="L106">    }</span>
+
+    private static String percent(Double rate) {
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">        return rate == null ? &quot;n/a&quot; : String.format(Locale.ROOT, &quot;%.1f %%&quot;, rate * 100);</span>
+    }
+
+    private static String yesNo(boolean b) {
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">        return b ? &quot;yes&quot; : &quot;no&quot;;</span>
+    }
+
+    static String escape(String s) {
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        if (s == null) {</span>
+<span class="fc" id="L118">            return &quot;&quot;;</span>
+        }
+<span class="fc" id="L120">        return s.replace(&quot;&amp;&quot;, &quot;&amp;amp;&quot;)</span>
+<span class="fc" id="L121">                .replace(&quot;&lt;&quot;, &quot;&amp;lt;&quot;)</span>
+<span class="fc" id="L122">                .replace(&quot;&gt;&quot;, &quot;&amp;gt;&quot;)</span>
+<span class="fc" id="L123">                .replace(&quot;\&quot;&quot;, &quot;&amp;quot;&quot;)</span>
+<span class="fc" id="L124">                .replace(&quot;'&quot;, &quot;&amp;#39;&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

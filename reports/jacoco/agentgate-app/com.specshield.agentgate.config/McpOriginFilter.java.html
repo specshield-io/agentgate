@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>McpOriginFilter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-app</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.config</a> &gt; <span class="el_source">McpOriginFilter.java</span></div><h1>McpOriginFilter.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.config;
+
+import com.specshield.agentgate.web.ProblemResponses;
+import com.specshield.agentgate.web.ProblemTypes;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.net.URI;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * DNS-rebinding protection for the MCP endpoint (MCP Streamable HTTP transport: &quot;if the Origin header is present and
+ * invalid, servers MUST respond with HTTP 403&quot;). A request without {@code Origin} (MCP clients outside a browser) or
+ * with an allowlisted origin passes; any other origin, including {@code null} and several Origin headers, gets 403
+ * problem+json before authentication.
+ */
+final class McpOriginFilter extends OncePerRequestFilter {
+
+    private final Set&lt;String&gt; allowlist;
+    private final ProblemResponses problems;
+
+<span class="fc" id="L31">    McpOriginFilter(Set&lt;String&gt; allowlist, ProblemResponses problems) {</span>
+<span class="fc" id="L32">        this.allowlist = Set.copyOf(allowlist);</span>
+<span class="fc" id="L33">        this.problems = problems;</span>
+<span class="fc" id="L34">    }</span>
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+<span class="fc" id="L38">        String path = request.getRequestURI();</span>
+<span class="pc bpc" id="L39" title="1 of 4 branches missed.">        return !(path.equals(SecurityConfig.MCP_ENDPOINT) || path.startsWith(SecurityConfig.MCP_ENDPOINT + &quot;/&quot;));</span>
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+<span class="fc" id="L45">        List&lt;String&gt; origins = Collections.list(request.getHeaders(HttpHeaders.ORIGIN));</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        if (origins.isEmpty()</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">                || (origins.size() == 1</span>
+<span class="fc" id="L48">                        &amp;&amp; normalise(origins.getFirst())</span>
+<span class="fc" id="L49">                                .filter(allowlist::contains)</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">                                .isPresent())) {</span>
+<span class="fc" id="L51">            chain.doFilter(request, response);</span>
+<span class="fc" id="L52">            return;</span>
+        }
+<span class="fc" id="L54">        problems.write(</span>
+                request,
+                response,
+<span class="fc" id="L57">                ProblemResponses.problem(</span>
+                        HttpStatus.FORBIDDEN,
+                        ProblemTypes.FORBIDDEN,
+                        &quot;Forbidden&quot;,
+                        &quot;Requests to the MCP endpoint from this origin are not allowed.&quot;,
+                        null));
+<span class="fc" id="L63">    }</span>
+
+    /** scheme://host[:port] in lower case, default ports dropped; empty for anything that is not an http(s) origin. */
+    static Optional&lt;String&gt; normalise(String origin) {
+        try {
+<span class="fc" id="L68">            URI uri = new URI(origin.strip());</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            String scheme = uri.getScheme() == null ? &quot;&quot; : uri.getScheme().toLowerCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L70" title="All 6 branches covered.">            if (!(scheme.equals(&quot;http&quot;) || scheme.equals(&quot;https&quot;)) || uri.getHost() == null) {</span>
+<span class="fc" id="L71">                return Optional.empty();</span>
+            }
+<span class="fc" id="L73">            int port = uri.getPort();</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            boolean defaultPort =</span>
+<span class="pc bpc" id="L75" title="5 of 8 branches missed.">                    port == -1 || (scheme.equals(&quot;http&quot;) &amp;&amp; port == 80) || (scheme.equals(&quot;https&quot;) &amp;&amp; port == 443);</span>
+<span class="fc" id="L76">            return Optional.of(</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">                    scheme + &quot;://&quot; + uri.getHost().toLowerCase(Locale.ROOT) + (defaultPort ? &quot;&quot; : &quot;:&quot; + port));</span>
+<span class="nc" id="L78">        } catch (java.net.URISyntaxException e) {</span>
+<span class="nc" id="L79">            return Optional.empty();</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

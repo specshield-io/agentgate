@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlaygroundProperties.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-playground</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.playground</a> &gt; <span class="el_source">PlaygroundProperties.java</span></div><h1>PlaygroundProperties.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.playground;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.time.Duration;
+import java.util.Map;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
+/**
+ * Playground settings. Off by default: with {@code enabled=false} no Anthropic client exists, nothing calls the
+ * Anthropic API and {@code POST /api/v1/playground/runs} answers 503.
+ *
+ * @param enabled whether the playground may call the Anthropic API
+ * @param model the Claude model id
+ * @param apiKey the Anthropic API key; required when enabled, from the environment only, never committed
+ * @param baseUrl the Anthropic API base URL; empty for the SDK default (tests point it at WireMock)
+ * @param maxTokens the per-request output limit
+ * @param timeout the whole run's deadline, retries and pause_turn continuations included
+ * @param maxRetries the SDK's retries of 408, 409, 429 and 5xx before a stream starts (the SDK default is 2)
+ * @param mcpUrl the AgentGate MCP endpoint the Anthropic API connects to, and the token's resource (audience)
+ * @param token how the backend gets a fresh MCP token for each run
+ * @param turnstile the human check before each run
+ * @param limits per-visitor and global run limits
+ * @param dailyBudgetUsd the estimated spend after which the playground rests until 00:00 UTC
+ * @param recordedRunUrl the recorded session (AG-P07) offered while the playground rests
+ * @param prices list prices per model, US dollars per million tokens, for the cost estimate
+ */
+@ConfigurationProperties(&quot;agentgate.playground&quot;)
+public record PlaygroundProperties(
+        @DefaultValue(&quot;false&quot;) boolean enabled,
+        @DefaultValue(DEFAULT_MODEL) String model,
+        String apiKey,
+        String baseUrl,
+        @DefaultValue(&quot;4096&quot;) long maxTokens,
+        @DefaultValue(&quot;60s&quot;) Duration timeout,
+        @DefaultValue(&quot;2&quot;) int maxRetries,
+        @DefaultValue(DEFAULT_MCP_URL) URI mcpUrl,
+        @DefaultValue Token token,
+        @DefaultValue Turnstile turnstile,
+        @DefaultValue Limits limits,
+        @DefaultValue(&quot;1.00&quot;) BigDecimal dailyBudgetUsd,
+        @DefaultValue(DEFAULT_RECORDED_RUN_URL) URI recordedRunUrl,
+        Map&lt;String, Price&gt; prices) {
+
+    public static final String DEFAULT_MODEL = &quot;claude-opus-5-5&quot;;
+    public static final String DEFAULT_MCP_URL = &quot;https://agentgate.labs.specshield.example/mcp&quot;;
+    public static final String DEFAULT_RECORDED_RUN_URL =
+            &quot;https://agentgate.labs.specshield.example/playground/recorded&quot;;
+
+    /** Free text a visitor may type instead of a canned task, in characters. */
+    public static final int MAX_TEXT_LENGTH = 300;
+
+<span class="fc" id="L54">    public PlaygroundProperties {</span>
+<span class="pc bpc" id="L55" title="2 of 4 branches missed.">        if (model == null || model.isBlank()) {</span>
+<span class="nc" id="L56">            throw new IllegalArgumentException(&quot;agentgate.playground.model must not be blank&quot;);</span>
+        }
+<span class="pc bpc" id="L58" title="1 of 6 branches missed.">        if (enabled &amp;&amp; (apiKey == null || apiKey.isBlank())) {</span>
+<span class="fc" id="L59">            throw new IllegalArgumentException(</span>
+                    &quot;agentgate.playground.api-key is required when agentgate.playground.enabled=true&quot;);
+        }
+<span class="pc bpc" id="L62" title="1 of 6 branches missed.">        if (enabled &amp;&amp; (turnstile.secret() == null || turnstile.secret().isBlank())) {</span>
+<span class="fc" id="L63">            throw new IllegalArgumentException(</span>
+                    &quot;agentgate.playground.turnstile.secret is required when agentgate.playground.enabled=true&quot;);
+        }
+<span class="pc bpc" id="L66" title="1 of 6 branches missed.">        if (enabled &amp;&amp; (token.clientSecret() == null || token.clientSecret().isBlank())) {</span>
+<span class="fc" id="L67">            throw new IllegalArgumentException(</span>
+                    &quot;agentgate.playground.token.client-secret is required when agentgate.playground.enabled=true&quot;);
+        }
+<span class="pc bpc" id="L70" title="4 of 8 branches missed.">        if (maxTokens &lt; 1 || maxRetries &lt; 0 || timeout.isNegative() || timeout.isZero()) {</span>
+<span class="nc" id="L71">            throw new IllegalArgumentException(&quot;agentgate.playground: max-tokens, max-retries or timeout out of range&quot;);</span>
+        }
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">        if (dailyBudgetUsd.signum() &lt; 0) {</span>
+<span class="nc" id="L74">            throw new IllegalArgumentException(&quot;agentgate.playground.daily-budget-usd must not be negative&quot;);</span>
+        }
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        prices = prices == null ? Map.of() : Map.copyOf(prices);</span>
+<span class="fc" id="L77">    }</span>
+
+    /** The playground's OAuth client (client credentials). The secret is plain here; the auth server holds a hash. */
+<span class="fc" id="L80">    public record Token(</span>
+            @DefaultValue(&quot;http://localhost:9000/oauth2/token&quot;)
+            URI uri,
+
+            @DefaultValue(&quot;agentgate-playground&quot;) String clientId,
+            String clientSecret) {
+
+        @Override
+        public String toString() {
+<span class="fc" id="L89">            return &quot;Token[uri=&quot; + uri + &quot;, clientId=&quot; + clientId + &quot;, clientSecret=&quot; + redact(clientSecret) + &quot;]&quot;;</span>
+        }
+    }
+
+    /**
+     * Cloudflare Turnstile. The defaults are Cloudflare's documented test keys, which always pass and only accept the
+     * dummy token {@code XXXX.DUMMY.TOKEN.XXXX}; production sets real keys.
+     */
+<span class="fc" id="L97">    public record Turnstile(</span>
+            @DefaultValue(&quot;1x00000000000000000000AA&quot;) String siteKey,
+            String secret,
+
+            @DefaultValue(&quot;https://challenges.cloudflare.com/turnstile/v0/siteverify&quot;)
+            URI verifyUrl) {
+
+        @Override
+        public String toString() {
+<span class="fc" id="L106">            return &quot;Turnstile[siteKey=&quot; + siteKey + &quot;, secret=&quot; + redact(secret) + &quot;, verifyUrl=&quot; + verifyUrl + &quot;]&quot;;</span>
+        }
+    }
+
+    /** Runs per visitor (by client IP) and at once. */
+<span class="fc" id="L111">    public record Limits(</span>
+            @DefaultValue(&quot;5&quot;) int runsPerHour,
+            @DefaultValue(&quot;20&quot;) int runsPerDay,
+            @DefaultValue(&quot;3&quot;) int concurrentRuns) {}
+
+    /** US dollars per million tokens. */
+<span class="fc" id="L117">    public record Price(</span>
+            BigDecimal inputPerMtok,
+            BigDecimal outputPerMtok,
+            BigDecimal cacheWritePerMtok,
+            BigDecimal cacheReadPerMtok) {}
+
+    /** Never print the secrets. */
+    @Override
+    public String toString() {
+<span class="fc" id="L126">        return &quot;PlaygroundProperties[enabled=&quot; + enabled + &quot;, model=&quot; + model + &quot;, apiKey=&quot; + redact(apiKey)</span>
+                + &quot;, mcpUrl=&quot; + mcpUrl + &quot;, token=&quot; + token + &quot;, turnstile=&quot; + turnstile + &quot;]&quot;;
+    }
+
+    static String redact(String secret) {
+<span class="pc bpc" id="L131" title="1 of 4 branches missed.">        return secret == null || secret.isBlank() ? &quot;&lt;unset&gt;&quot; : &quot;&lt;redacted&gt;&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

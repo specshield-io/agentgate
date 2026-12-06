@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlaygroundService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-playground</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.playground</a> &gt; <span class="el_source">PlaygroundService.java</span></div><h1>PlaygroundService.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.playground;
+
+import com.specshield.agentgate.web.ProblemTypes;
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.OptionalLong;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+/**
+ * The gates before a run and the run itself. In order: switched on, a valid task, budget left today, the human check
+ * (Turnstile), the visitor's own limits, a free slot, a fresh MCP token. Every refusal happens before the stream opens,
+ * as problem+json; once it opens, everything (errors included) is a trace event.
+ */
+@Service
+class PlaygroundService {
+
+    static final String RESTING = &quot;Playground resting until 00:00 UTC; watch the recorded run instead&quot;;
+
+<span class="fc" id="L31">    private static final Logger log = LoggerFactory.getLogger(PlaygroundService.class);</span>
+
+    private final PlaygroundProperties properties;
+    private final ObjectProvider&lt;PlaygroundAgent&gt; agent;
+    private final SpendLedger ledger;
+    private final TurnstileVerifier turnstile;
+    private final VisitorLimiter limiter;
+    private final McpTokens tokens;
+    private final Semaphore slots;
+<span class="fc" id="L40">    private final ExecutorService calls = Executors.newThreadPerTaskExecutor(</span>
+<span class="fc" id="L41">            Thread.ofVirtual().name(&quot;playground-call-&quot;, 0).factory());</span>
+
+    PlaygroundService(
+            PlaygroundProperties properties,
+            ObjectProvider&lt;PlaygroundAgent&gt; agent,
+            SpendLedger ledger,
+            TurnstileVerifier turnstile,
+            VisitorLimiter limiter,
+<span class="fc" id="L49">            McpTokens tokens) {</span>
+<span class="fc" id="L50">        this.properties = properties;</span>
+<span class="fc" id="L51">        this.agent = agent;</span>
+<span class="fc" id="L52">        this.ledger = ledger;</span>
+<span class="fc" id="L53">        this.turnstile = turnstile;</span>
+<span class="fc" id="L54">        this.limiter = limiter;</span>
+<span class="fc" id="L55">        this.tokens = tokens;</span>
+<span class="fc" id="L56">        this.slots = new Semaphore(properties.limits().concurrentRuns());</span>
+<span class="fc" id="L57">    }</span>
+
+    /** A visitor's request, checked: the prompt sent to Claude and a label for the log and trace. */
+<span class="fc" id="L60">    record Task(String prompt, String label) {}</span>
+
+    boolean resting() {
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        return ledger.spentToday().compareTo(properties.dailyBudgetUsd()) &gt;= 0;</span>
+    }
+
+    /** Runs every gate; returns a started run, or throws {@link PlaygroundException}. */
+    Admitted admit(Integer taskId, String text, String turnstileToken, String clientIp) {
+<span class="fc" id="L68">        PlaygroundAgent claude = agent.getIfAvailable();</span>
+<span class="pc bpc" id="L69" title="1 of 4 branches missed.">        if (!properties.enabled() || claude == null) {</span>
+<span class="fc" id="L70">            throw PlaygroundException.of(</span>
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    ProblemTypes.SERVICE_UNAVAILABLE,
+                    &quot;Playground off&quot;,
+                    &quot;The playground is switched off on this server.&quot;);
+        }
+<span class="fc" id="L76">        Task task = task(taskId, text);</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        if (resting()) {</span>
+<span class="fc" id="L78">            throw PlaygroundException.of(</span>
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    ProblemTypes.PLAYGROUND_RESTING,
+                    &quot;Playground resting&quot;,
+                    RESTING,
+<span class="fc" id="L83">                    Map.of(&quot;recordedRunUrl&quot;, properties.recordedRunUrl().toString()),</span>
+<span class="fc" id="L84">                    ledger.secondsUntilReset());</span>
+        }
+<span class="pc bpc" id="L86" title="1 of 4 branches missed.">        switch (turnstile.verify(turnstileToken, clientIp)) {</span>
+<span class="fc" id="L87">            case PASSED -&gt; {}</span>
+            case FAILED -&gt;
+<span class="fc" id="L89">                throw PlaygroundException.of(</span>
+                        HttpStatus.BAD_REQUEST,
+                        ProblemTypes.VERIFICATION_FAILED,
+                        &quot;Verification failed&quot;,
+                        &quot;The human check is missing, expired or did not pass. Complete it again, then run.&quot;);
+            case UNAVAILABLE -&gt;
+<span class="fc" id="L95">                throw PlaygroundException.of(</span>
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        ProblemTypes.SERVICE_UNAVAILABLE,
+                        &quot;Verification unavailable&quot;,
+                        &quot;The human check could not be verified right now. Please try again in a minute.&quot;);
+        }
+<span class="fc" id="L101">        OptionalLong wait = limiter.tryRun(clientIp);</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (wait.isPresent()) {</span>
+<span class="fc" id="L103">            throw PlaygroundException.of(</span>
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    ProblemTypes.TOO_MANY_REQUESTS,
+                    &quot;Too many runs&quot;,
+<span class="fc" id="L107">                    &quot;Each visitor may run the playground &quot; + properties.limits().runsPerHour() + &quot; times an hour and &quot;</span>
+<span class="fc" id="L108">                            + properties.limits().runsPerDay() + &quot; times a day. Try again later.&quot;,</span>
+<span class="fc" id="L109">                    Map.of(),</span>
+<span class="fc" id="L110">                    wait.getAsLong());</span>
+        }
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        if (!slots.tryAcquire()) {</span>
+<span class="fc" id="L113">            throw PlaygroundException.of(</span>
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    ProblemTypes.TOO_MANY_REQUESTS,
+                    &quot;Playground busy&quot;,
+                    &quot;Other visitors are running tasks right now. Please try again in a minute.&quot;,
+<span class="fc" id="L118">                    Map.of(),</span>
+<span class="fc" id="L119">                    30L);</span>
+        }
+        try {
+<span class="fc" id="L122">            return new Admitted(claude, task, tokens.mint());</span>
+<span class="fc" id="L123">        } catch (RuntimeException e) {</span>
+<span class="fc" id="L124">            slots.release();</span>
+<span class="fc" id="L125">            log.warn(&quot;playground could not get an MCP token: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L126">            throw PlaygroundException.of(</span>
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    ProblemTypes.SERVICE_UNAVAILABLE,
+                    &quot;Playground unavailable&quot;,
+                    &quot;The playground could not sign in to AgentGate right now. Please try again in a minute.&quot;);
+        }
+    }
+
+    /** A run that passed every gate and holds a slot until {@link #run} ends. */
+<span class="fc" id="L135">    record Admitted(PlaygroundAgent claude, Task task, String mcpToken) {}</span>
+
+    /**
+     * Streams the run to the sink and books its estimated cost. The Claude call runs on its own virtual thread; the
+     * visitor waits at most {@code timeout}. Past it the sink gets a friendly timeout and the closing {@code done} at
+     * once, the open stream is closed, and a call still waiting for headers ends in the background at the SDK's own
+     * timeout. Its cost is booked when it ends and the slot is held until then, so the limits stay true.
+     */
+    void run(Admitted run, Consumer&lt;TraceEvent&gt; sink) {
+<span class="fc" id="L144">        long started = System.nanoTime();</span>
+<span class="fc" id="L145">        PlaygroundAgent.Control control = new PlaygroundAgent.Control();</span>
+<span class="fc" id="L146">        Gate gate = new Gate(sink);</span>
+<span class="fc" id="L147">        gate.accept(new TraceEvent.Started(properties.model(), run.task().label()));</span>
+<span class="fc" id="L148">        CompletableFuture&lt;Void&gt; call = CompletableFuture.runAsync(</span>
+                () -&gt; {
+                    try {
+<span class="fc" id="L151">                        PlaygroundAgent.Outcome outcome =</span>
+<span class="fc" id="L152">                                run.claude().run(run.task().prompt(), run.mcpToken(), gate, control);</span>
+<span class="fc" id="L153">                        book(outcome.costUsd());</span>
+<span class="fc" id="L154">                        log.info(</span>
+                                &quot;playground run: task={} stop={} input={} output={} cost_usd={} ms={}&quot;,
+<span class="fc" id="L156">                                run.task().label(),</span>
+<span class="fc" id="L157">                                outcome.stopReason(),</span>
+<span class="fc" id="L158">                                outcome.usage().inputTokens(),</span>
+<span class="fc" id="L159">                                outcome.usage().outputTokens(),</span>
+<span class="fc" id="L160">                                outcome.costUsd(),</span>
+<span class="fc" id="L161">                                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));</span>
+                    } finally {
+<span class="fc" id="L163">                        slots.release();</span>
+                    }
+<span class="fc" id="L165">                },</span>
+                calls);
+        try {
+<span class="fc" id="L168">            call.get(properties.timeout().toMillis(), TimeUnit.MILLISECONDS);</span>
+<span class="fc" id="L169">        } catch (TimeoutException e) {</span>
+<span class="fc" id="L170">            gate.timeOut(properties.model());</span>
+<span class="fc" id="L171">            control.expire();</span>
+<span class="fc" id="L172">            log.warn(&quot;playground run over its deadline: task={}&quot;, run.task().label());</span>
+<span class="nc" id="L173">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L174">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L175">            gate.timeOut(properties.model());</span>
+<span class="nc" id="L176">            control.expire();</span>
+<span class="nc" id="L177">        } catch (ExecutionException e) {</span>
+<span class="nc" id="L178">            log.error(&quot;playground run failed: {}&quot;, e.getCause().getClass().getSimpleName());</span>
+<span class="nc" id="L179">            gate.timeOut(properties.model());</span>
+<span class="pc" id="L180">        }</span>
+<span class="fc" id="L181">    }</span>
+
+    /**
+     * Passes events on until the run's {@code done}, or until the deadline sends its own; never both, and nothing
+     * after either.
+     */
+    static final class Gate implements Consumer&lt;TraceEvent&gt; {
+        private final Consumer&lt;TraceEvent&gt; sink;
+        private boolean closed;
+
+<span class="fc" id="L191">        Gate(Consumer&lt;TraceEvent&gt; sink) {</span>
+<span class="fc" id="L192">            this.sink = sink;</span>
+<span class="fc" id="L193">        }</span>
+
+        @Override
+        public synchronized void accept(TraceEvent event) {
+<span class="fc bfc" id="L197" title="All 2 branches covered.">            if (closed) {</span>
+<span class="fc" id="L198">                return;</span>
+            }
+<span class="fc bfc" id="L200" title="All 2 branches covered.">            if (event instanceof TraceEvent.Done) {</span>
+<span class="fc" id="L201">                closed = true;</span>
+            }
+<span class="fc" id="L203">            sink.accept(event);</span>
+<span class="fc" id="L204">        }</span>
+
+        synchronized void timeOut(String model) {
+<span class="fc bfc" id="L207" title="All 2 branches covered.">            if (closed) {</span>
+<span class="fc" id="L208">                return;</span>
+            }
+<span class="fc" id="L210">            closed = true;</span>
+<span class="fc" id="L211">            sink.accept(new TraceEvent.Failure(PlaygroundAgent.MSG_TIMEOUT, &quot;timeout&quot;));</span>
+<span class="fc" id="L212">            sink.accept(new TraceEvent.Done(&quot;timeout&quot;, model, null, null, true));</span>
+<span class="fc" id="L213">        }</span>
+    }
+
+    private void book(BigDecimal cost) {
+        try {
+<span class="fc" id="L218">            ledger.record(cost);</span>
+<span class="nc" id="L219">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L220">            log.error(</span>
+                    &quot;playground spend not recorded ({} USD): {}&quot;,
+                    cost,
+<span class="nc" id="L223">                    e.getClass().getSimpleName());</span>
+<span class="fc" id="L224">        }</span>
+<span class="fc" id="L225">    }</span>
+
+    static Task task(Integer taskId, String text) {
+<span class="fc bfc" id="L228" title="All 4 branches covered.">        boolean hasText = text != null &amp;&amp; !text.isBlank();</span>
+<span class="fc bfc" id="L229" title="All 6 branches covered.">        if ((taskId == null) == !hasText) {</span>
+<span class="fc" id="L230">            throw invalid(&quot;Choose one canned task or type your own, not both.&quot;);</span>
+        }
+<span class="fc bfc" id="L232" title="All 2 branches covered.">        if (taskId != null) {</span>
+<span class="fc" id="L233">            return CannedTasks.byId(taskId)</span>
+<span class="fc" id="L234">                    .map(t -&gt; new Task(t.prompt(), &quot;task-&quot; + t.id()))</span>
+<span class="fc" id="L235">                    .orElseThrow(() -&gt; invalid(&quot;taskId must be 1 to &quot; + CannedTasks.ALL.size() + &quot;.&quot;));</span>
+        }
+<span class="fc" id="L237">        String clean = text.replaceAll(&quot;[\\p{Cc}&amp;&amp;[^\\n\\t]]&quot;, &quot;&quot;).strip();</span>
+<span class="pc bpc" id="L238" title="1 of 4 branches missed.">        if (clean.isEmpty() || clean.codePointCount(0, clean.length()) &gt; PlaygroundProperties.MAX_TEXT_LENGTH) {</span>
+<span class="fc" id="L239">            throw invalid(&quot;Your task must be 1 to &quot; + PlaygroundProperties.MAX_TEXT_LENGTH + &quot; characters.&quot;);</span>
+        }
+<span class="fc" id="L241">        return new Task(clean, &quot;custom&quot;);</span>
+    }
+
+    private static PlaygroundException invalid(String detail) {
+<span class="fc" id="L245">        return PlaygroundException.of(HttpStatus.BAD_REQUEST, ProblemTypes.VALIDATION, &quot;Invalid request&quot;, detail);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

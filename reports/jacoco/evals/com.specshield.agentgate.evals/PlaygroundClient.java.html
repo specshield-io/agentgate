@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlaygroundClient.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-evals</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.evals</a> &gt; <span class="el_source">PlaygroundClient.java</span></div><h1>PlaygroundClient.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.evals;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Runs one task through the playground backend, exactly as the portal does: {@code POST /api/v1/playground/runs} with
+ * the visitor's text and a Turnstile token, then reads the Server-Sent Events until {@code done}.
+ */
+public final class PlaygroundClient {
+
+    /** Cloudflare's dummy token, accepted by the Turnstile test secret the eval stack runs with. */
+    static final String TEST_TURNSTILE_TOKEN = &quot;XXXX.DUMMY.TOKEN.XXXX&quot;;
+
+    /** The problem type of a run refused because the daily budget is spent (ProblemTypes.PLAYGROUND_RESTING). */
+    static final String RESTING = &quot;playground-resting&quot;;
+
+    private final HttpClient http;
+    private final URI runs;
+    private final Duration timeout;
+<span class="fc" id="L33">    private final JsonMapper json = JsonMapper.builder().build();</span>
+
+<span class="fc" id="L35">    public PlaygroundClient(URI baseUrl, Duration timeout) {</span>
+<span class="fc" id="L36">        this.http = HttpClient.newBuilder()</span>
+                // HTTP/1.1: no h2c upgrade attempt on a POST with a body; the event stream needs nothing more.
+<span class="fc" id="L38">                .version(HttpClient.Version.HTTP_1_1)</span>
+<span class="fc" id="L39">                .connectTimeout(Duration.ofSeconds(10))</span>
+<span class="fc" id="L40">                .build();</span>
+<span class="fc" id="L41">        this.runs = baseUrl.resolve(&quot;/api/v1/playground/runs&quot;);</span>
+<span class="fc" id="L42">        this.timeout = timeout;</span>
+<span class="fc" id="L43">    }</span>
+
+    /** The outcome of one run: a trace, or the backend's refusal before the stream opened. */
+    public sealed interface Outcome {}
+
+<span class="fc" id="L48">    public record Ran(Trace trace) implements Outcome {}</span>
+
+    /** A problem+json refusal. {@code type} is the last segment of the problem type, e.g. playground-resting. */
+<span class="fc" id="L51">    public record Refused(int status, String type, String detail) implements Outcome {</span>
+
+        boolean budgetSpent() {
+<span class="fc bfc" id="L54" title="All 4 branches covered.">            return status == 429 &amp;&amp; RESTING.equals(type);</span>
+        }
+    }
+
+    public Outcome run(String text) throws IOException, InterruptedException {
+<span class="fc" id="L59">        String body = json.writeValueAsString(Map.of(&quot;text&quot;, text, &quot;turnstileToken&quot;, TEST_TURNSTILE_TOKEN));</span>
+<span class="fc" id="L60">        HttpRequest request = HttpRequest.newBuilder(runs)</span>
+<span class="fc" id="L61">                .timeout(timeout)</span>
+<span class="fc" id="L62">                .header(&quot;Content-Type&quot;, &quot;application/json&quot;)</span>
+<span class="fc" id="L63">                .header(&quot;Accept&quot;, &quot;text/event-stream&quot;)</span>
+<span class="fc" id="L64">                .POST(HttpRequest.BodyPublishers.ofString(body))</span>
+<span class="fc" id="L65">                .build();</span>
+<span class="fc" id="L66">        HttpResponse&lt;Stream&lt;String&gt;&gt; response = http.send(request, HttpResponse.BodyHandlers.ofLines());</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        if (response.statusCode() != 200) {</span>
+<span class="fc" id="L68">            String problem = String.join(&quot;\n&quot;, response.body().toList());</span>
+<span class="fc" id="L69">            return refused(response.statusCode(), problem);</span>
+        }
+<span class="fc" id="L71">        try (Stream&lt;String&gt; lines = response.body()) {</span>
+<span class="fc" id="L72">            return new Ran(read(lines.toList()));</span>
+        }
+    }
+
+    private Refused refused(int status, String problem) {
+        try {
+<span class="fc" id="L78">            JsonNode node = json.readTree(problem);</span>
+<span class="fc" id="L79">            String type = node.path(&quot;type&quot;).asString(&quot;&quot;);</span>
+<span class="fc" id="L80">            return new Refused(</span>
+<span class="fc" id="L81">                    status, type.replaceAll(&quot;.*[:/]&quot;, &quot;&quot;), node.path(&quot;detail&quot;).asString(&quot;&quot;));</span>
+<span class="fc" id="L82">        } catch (RuntimeException e) {</span>
+<span class="fc" id="L83">            return new Refused(status, &quot;&quot;, &quot;HTTP &quot; + status);</span>
+        }
+    }
+
+    /** Folds the event stream into a trace. Text after the last tool event is the answer, as the portal shows it. */
+    Trace read(List&lt;String&gt; lines) {
+<span class="fc" id="L89">        List&lt;Trace.ToolCall&gt; calls = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L90">        Map&lt;String, Integer&gt; byId = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L91">        StringBuilder sinceLastTool = new StringBuilder();</span>
+<span class="fc" id="L92">        String model = null;</span>
+<span class="fc" id="L93">        String stopReason = null;</span>
+<span class="fc" id="L94">        BigDecimal cost = null;</span>
+<span class="fc" id="L95">        String error = null;</span>
+<span class="fc" id="L96">        String refusal = null;</span>
+<span class="fc" id="L97">        boolean done = false;</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        for (SseEvent event : SseEvent.parse(lines)) {</span>
+<span class="fc" id="L99">            JsonNode data = json.readTree(event.data());</span>
+<span class="fc bfc" id="L100" title="All 8 branches covered.">            switch (event.name()) {</span>
+<span class="fc" id="L101">                case &quot;run&quot; -&gt; model = data.path(&quot;model&quot;).asString(null);</span>
+<span class="fc" id="L102">                case &quot;text&quot; -&gt; sinceLastTool.append(data.path(&quot;delta&quot;).asString(&quot;&quot;));</span>
+                case &quot;tool_use&quot; -&gt; {
+<span class="fc" id="L104">                    sinceLastTool.setLength(0);</span>
+                    @SuppressWarnings(&quot;unchecked&quot;)
+<span class="fc" id="L106">                    Map&lt;String, Object&gt; args = json.convertValue(data.path(&quot;input&quot;), Map.class);</span>
+<span class="fc" id="L107">                    byId.put(data.path(&quot;id&quot;).asString(&quot;&quot;), calls.size());</span>
+<span class="fc" id="L108">                    calls.add(new Trace.ToolCall(</span>
+<span class="fc" id="L109">                            data.path(&quot;id&quot;).asString(&quot;&quot;),</span>
+<span class="fc" id="L110">                            data.path(&quot;name&quot;).asString(&quot;&quot;),</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">                            args == null ? Map.of() : args,</span>
+                            null));
+<span class="fc" id="L113">                }</span>
+                case &quot;tool_result&quot; -&gt; {
+<span class="fc" id="L115">                    sinceLastTool.setLength(0);</span>
+<span class="fc" id="L116">                    Integer i = byId.get(data.path(&quot;toolUseId&quot;).asString(&quot;&quot;));</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">                    if (i != null) {</span>
+<span class="fc" id="L118">                        Trace.ToolCall c = calls.get(i);</span>
+<span class="fc" id="L119">                        calls.set(</span>
+<span class="fc" id="L120">                                i,</span>
+                                new Trace.ToolCall(
+<span class="fc" id="L122">                                        c.id(),</span>
+<span class="fc" id="L123">                                        c.tool(),</span>
+<span class="fc" id="L124">                                        c.args(),</span>
+<span class="fc" id="L125">                                        data.path(&quot;isError&quot;).asBoolean(false)));</span>
+                    }
+<span class="fc" id="L127">                }</span>
+<span class="fc" id="L128">                case &quot;refusal&quot; -&gt; refusal = data.path(&quot;message&quot;).asString(&quot;&quot;);</span>
+<span class="fc" id="L129">                case &quot;error&quot; -&gt; error = data.path(&quot;code&quot;).asString(&quot;error&quot;);</span>
+                case &quot;done&quot; -&gt; {
+<span class="fc" id="L131">                    done = true;</span>
+<span class="fc" id="L132">                    stopReason = data.path(&quot;stopReason&quot;).asString(null);</span>
+<span class="fc" id="L133">                    model = data.path(&quot;model&quot;).asString(model);</span>
+<span class="fc" id="L134">                    String c = data.path(&quot;estimatedCostUsd&quot;).asString(null);</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">                    cost = c == null ? null : new BigDecimal(c);</span>
+<span class="fc" id="L136">                }</span>
+                default -&gt; {
+                    // fallback and future events: not scored
+                }
+            }
+<span class="fc" id="L141">        }</span>
+<span class="pc bpc" id="L142" title="1 of 4 branches missed.">        if (!done &amp;&amp; error == null) {</span>
+<span class="fc" id="L143">            error = &quot;stream_ended_without_done&quot;;</span>
+        }
+<span class="fc" id="L145">        return new Trace(calls, sinceLastTool.toString().trim(), model, stopReason, cost, error, refusal);</span>
+    }
+
+    /** One Server-Sent Event. */
+<span class="fc" id="L149">    record SseEvent(String name, String data) {</span>
+
+        static List&lt;SseEvent&gt; parse(List&lt;String&gt; lines) {
+<span class="fc" id="L152">            List&lt;SseEvent&gt; events = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L153">            String name = &quot;message&quot;;</span>
+<span class="fc" id="L154">            List&lt;String&gt; data = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">            for (String raw : lines) {</span>
+<span class="pc bpc" id="L156" title="1 of 2 branches missed.">                String line = raw.endsWith(&quot;\r&quot;) ? raw.substring(0, raw.length() - 1) : raw;</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">                if (line.isEmpty()) {</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">                    if (!data.isEmpty()) {</span>
+<span class="fc" id="L159">                        events.add(new SseEvent(name, String.join(&quot;\n&quot;, data)));</span>
+                    }
+<span class="fc" id="L161">                    name = &quot;message&quot;;</span>
+<span class="fc" id="L162">                    data = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L163">                    continue;</span>
+                }
+<span class="fc bfc" id="L165" title="All 2 branches covered.">                if (line.startsWith(&quot;:&quot;)) {</span>
+<span class="fc" id="L166">                    continue;</span>
+                }
+<span class="fc" id="L168">                int colon = line.indexOf(':');</span>
+<span class="pc bpc" id="L169" title="1 of 2 branches missed.">                String field = colon &lt; 0 ? line : line.substring(0, colon);</span>
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">                String value = colon &lt; 0 ? &quot;&quot; : line.substring(colon + 1);</span>
+<span class="fc bfc" id="L171" title="All 2 branches covered.">                if (value.startsWith(&quot; &quot;)) {</span>
+<span class="fc" id="L172">                    value = value.substring(1);</span>
+                }
+<span class="fc bfc" id="L174" title="All 2 branches covered.">                if (field.equals(&quot;event&quot;)) {</span>
+<span class="fc" id="L175">                    name = value;</span>
+<span class="pc bpc" id="L176" title="1 of 2 branches missed.">                } else if (field.equals(&quot;data&quot;)) {</span>
+<span class="fc" id="L177">                    data.add(value);</span>
+                }
+<span class="fc" id="L179">            }</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">            if (!data.isEmpty()) {</span>
+<span class="fc" id="L181">                events.add(new SseEvent(name, String.join(&quot;\n&quot;, data)));</span>
+            }
+<span class="fc" id="L183">            return events;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

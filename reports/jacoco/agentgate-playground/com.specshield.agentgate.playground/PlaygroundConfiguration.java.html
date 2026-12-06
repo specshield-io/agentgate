@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlaygroundConfiguration.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-playground</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.playground</a> &gt; <span class="el_source">PlaygroundConfiguration.java</span></div><h1>PlaygroundConfiguration.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.playground;
+
+import com.anthropic.client.AnthropicClient;
+import com.anthropic.client.okhttp.AnthropicOkHttpClient;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The Anthropic client and the agent exist only when the playground is enabled. The gates, ledger and controller are
+ * components of this package, picked up by the application's component scan.
+ */
+@AutoConfiguration
+@EnableConfigurationProperties(PlaygroundProperties.class)
+<span class="fc" id="L18">public class PlaygroundConfiguration {</span>
+
+    @Bean(destroyMethod = &quot;close&quot;)
+    @ConditionalOnProperty(prefix = &quot;agentgate.playground&quot;, name = &quot;enabled&quot;, havingValue = &quot;true&quot;)
+    AnthropicClient anthropicClient(PlaygroundProperties properties) {
+<span class="fc" id="L23">        AnthropicOkHttpClient.Builder builder = AnthropicOkHttpClient.builder()</span>
+<span class="fc" id="L24">                .apiKey(properties.apiKey())</span>
+                // Per request; the run as a whole has the same deadline (PlaygroundService).
+<span class="fc" id="L26">                .timeout(properties.timeout())</span>
+                // Retries 408, 409, 429 and 5xx (529 overloaded included) with backoff, before a stream starts.
+<span class="fc" id="L28">                .maxRetries(properties.maxRetries());</span>
+<span class="pc bpc" id="L29" title="3 of 4 branches missed.">        if (properties.baseUrl() != null &amp;&amp; !properties.baseUrl().isBlank()) {</span>
+<span class="nc" id="L30">            builder.baseUrl(properties.baseUrl());</span>
+        }
+<span class="fc" id="L32">        return builder.build();</span>
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = &quot;agentgate.playground&quot;, name = &quot;enabled&quot;, havingValue = &quot;true&quot;)
+    Pricing playgroundPricing(PlaygroundProperties properties) {
+<span class="fc" id="L38">        Pricing pricing = new Pricing(properties.prices());</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        if (!pricing.knows(properties.model())) {</span>
+<span class="fc" id="L40">            throw new IllegalArgumentException(</span>
+<span class="fc" id="L41">                    &quot;agentgate.playground.prices has no price for the model &quot; + properties.model());</span>
+        }
+<span class="fc" id="L43">        return pricing;</span>
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = &quot;agentgate.playground&quot;, name = &quot;enabled&quot;, havingValue = &quot;true&quot;)
+    PlaygroundAgent playgroundAgent(
+            AnthropicClient client, PlaygroundProperties properties, Pricing pricing, ObjectProvider&lt;JsonMapper&gt; json) {
+<span class="fc" id="L50">        return new PlaygroundAgent(</span>
+                client,
+                properties,
+                pricing,
+<span class="fc" id="L54">                json.getIfAvailable(() -&gt; JsonMapper.builder().build()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

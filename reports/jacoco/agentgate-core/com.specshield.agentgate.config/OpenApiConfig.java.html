@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OpenApiConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.config</a> &gt; <span class="el_source">OpenApiConfig.java</span></div><h1>OpenApiConfig.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.config;
+
+import com.specshield.agentgate.domain.Actor;
+import com.specshield.agentgate.web.ProblemTypes;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.ObjectSchema;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import io.swagger.v3.oas.models.servers.Server;
+import java.util.List;
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.utils.SpringDocUtils;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration(proxyBeanMethods = false)
+<span class="fc" id="L25">public class OpenApiConfig {</span>
+
+    public static final String BEARER = &quot;bearer&quot;;
+
+    static {
+        // The Actor argument of controller methods comes from the bearer token, not from the request.
+<span class="fc" id="L31">        SpringDocUtils.getConfig().addRequestWrapperToIgnore(Actor.class);</span>
+<span class="fc" id="L32">    }</span>
+
+    @Bean
+    OpenAPI agentGateOpenApi() {
+<span class="fc" id="L36">        return new OpenAPI()</span>
+<span class="fc" id="L37">                .info(new Info()</span>
+<span class="fc" id="L38">                        .title(&quot;AgentGate API&quot;)</span>
+<span class="fc" id="L39">                        .version(&quot;v1&quot;)</span>
+<span class="fc" id="L40">                        .description(&quot;&quot;&quot;</span>
+                                Service operations for a small field-service company (tickets, technicians, \
+                                approvals), for people and for AI agents. SpecShield Labs internal demonstration: \
+                                synthetic data only. Protected endpoints need an OAuth 2.1 bearer token (JWT) from the \
+                                AgentGate authorization server. Every error is RFC 9457 `application/problem+json`.&quot;&quot;&quot;)
+<span class="fc" id="L45">                        .license(new License().name(&quot;Apache-2.0&quot;).url(&quot;https://www.apache.org/licenses/LICENSE-2.0&quot;)))</span>
+                // A fixed, relative server keeps the generated document identical across runs and environments.
+<span class="fc" id="L47">                .servers(List.of(new Server().url(&quot;/&quot;).description(&quot;This deployment&quot;)))</span>
+<span class="fc" id="L48">                .components(new Components()</span>
+<span class="fc" id="L49">                        .addSecuritySchemes(</span>
+                                BEARER,
+                                new SecurityScheme()
+<span class="fc" id="L52">                                        .type(SecurityScheme.Type.HTTP)</span>
+<span class="fc" id="L53">                                        .scheme(&quot;bearer&quot;)</span>
+<span class="fc" id="L54">                                        .bearerFormat(&quot;JWT&quot;)</span>
+<span class="fc" id="L55">                                        .description(&quot;Access token from the AgentGate authorization server.&quot;)));</span>
+    }
+
+    /** Declares the RFC 9457 problem schema and adds it as the {@code default} response of every operation. */
+    @Bean
+    OpenApiCustomizer problemDetailsCustomizer() {
+<span class="fc" id="L61">        return openApi -&gt; {</span>
+<span class="fc" id="L62">            Schema&lt;Object&gt; problem = new ObjectSchema()</span>
+<span class="fc" id="L63">                    .description(&quot;RFC 9457 problem details. Branch on `type`, never on `title` or `detail`.&quot;)</span>
+<span class="fc" id="L64">                    .addProperty(&quot;type&quot;, new StringSchema().format(&quot;uri&quot;).example(&quot;urn:agentgate:problem:not-found&quot;))</span>
+<span class="fc" id="L65">                    .addProperty(&quot;title&quot;, new StringSchema().example(&quot;Not Found&quot;))</span>
+<span class="fc" id="L66">                    .addProperty(&quot;status&quot;, new IntegerSchema().format(&quot;int32&quot;).example(404))</span>
+<span class="fc" id="L67">                    .addProperty(&quot;detail&quot;, new StringSchema())</span>
+<span class="fc" id="L68">                    .addProperty(&quot;instance&quot;, new StringSchema().format(&quot;uri-reference&quot;))</span>
+<span class="fc" id="L69">                    .required(List.of(&quot;type&quot;, &quot;title&quot;, &quot;status&quot;, &quot;detail&quot;, &quot;instance&quot;));</span>
+<span class="fc" id="L70">            problem.setAdditionalProperties(true);</span>
+<span class="fc" id="L71">            openApi.getComponents().addSchemas(ProblemTypes.SCHEMA_NAME, problem);</span>
+<span class="fc" id="L72">            ApiResponse defaultError = new ApiResponse()</span>
+<span class="fc" id="L73">                    .description(&quot;Error&quot;)</span>
+<span class="fc" id="L74">                    .content(new Content()</span>
+<span class="fc" id="L75">                            .addMediaType(</span>
+                                    &quot;application/problem+json&quot;,
+<span class="fc" id="L77">                                    new MediaType().schema(new Schema&lt;&gt;().$ref(ProblemTypes.SCHEMA_REF))));</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (openApi.getPaths() != null) {</span>
+<span class="fc" id="L79">                openApi.getPaths()</span>
+<span class="fc" id="L80">                        .values()</span>
+<span class="fc" id="L81">                        .forEach(path -&gt; path.readOperations()</span>
+<span class="fc" id="L82">                                .forEach(op -&gt; op.getResponses().addApiResponse(&quot;default&quot;, defaultError)));</span>
+            }
+<span class="fc" id="L84">        };</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

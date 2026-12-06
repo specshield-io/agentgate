@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthProperties.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.config</a> &gt; <span class="el_source">AuthProperties.java</span></div><h1>AuthProperties.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.config;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Objects;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * Settings of the AgentGate authorization server ({@code agentgate.auth.*}).
+ *
+ * @param resources the protected resources tokens can be issued for (RFC 8707 resource indicators)
+ * @param demoPassword the password of every demo persona; shown on the login page (demo only)
+ * @param playgroundClientSecret the playground backend's client secret ({@code {bcrypt}} hash in prod)
+ * @param portalRedirectUris where the portal may receive authorization codes
+ * @param accessTokenTtl lifetime of access tokens
+ * @param refreshTokenTtl absolute lifetime of a refresh token chain (not extended by rotation)
+ * @param keys signing key rotation
+ * @param dynamicClients Dynamic Client Registration (RFC 7591)
+ * @param clientMetadataDocuments OAuth Client ID Metadata Documents
+ */
+@ConfigurationProperties(&quot;agentgate.auth&quot;)
+public record AuthProperties(
+        Resources resources,
+        String demoPassword,
+        String playgroundClientSecret,
+        List&lt;String&gt; portalRedirectUris,
+        Duration accessTokenTtl,
+        Duration refreshTokenTtl,
+        Keys keys,
+        DynamicClients dynamicClients,
+        ClientMetadataDocuments clientMetadataDocuments) {
+
+<span class="fc" id="L33">    public AuthProperties {</span>
+<span class="fc" id="L34">        Objects.requireNonNull(resources, &quot;agentgate.auth.resources&quot;);</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">        portalRedirectUris = portalRedirectUris == null ? List.of() : List.copyOf(portalRedirectUris);</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        accessTokenTtl = accessTokenTtl == null ? Duration.ofMinutes(10) : accessTokenTtl;</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        refreshTokenTtl = refreshTokenTtl == null ? Duration.ofHours(8) : refreshTokenTtl;</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        keys = keys == null ? new Keys(null, null) : keys;</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        dynamicClients = dynamicClients == null ? new DynamicClients(true, 0) : dynamicClients;</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        clientMetadataDocuments = clientMetadataDocuments == null</span>
+<span class="fc" id="L41">                ? new ClientMetadataDocuments(true, null, null, 0, 0)</span>
+<span class="fc" id="L42">                : clientMetadataDocuments;</span>
+<span class="fc" id="L43">    }</span>
+
+    /** The origins (scheme://host[:port]) of the portal redirect URIs: the browsers allowed to call the token endpoint. */
+    public List&lt;String&gt; portalOrigins() {
+<span class="fc" id="L47">        return portalRedirectUris.stream()</span>
+<span class="fc" id="L48">                .map(AuthProperties::origin)</span>
+<span class="fc" id="L49">                .distinct()</span>
+<span class="fc" id="L50">                .toList();</span>
+    }
+
+    /** Where the portal may be sent after signing out (OpenID Connect RP-initiated logout): {@code &lt;origin&gt;/signed-out}. */
+    public List&lt;String&gt; portalPostLogoutRedirectUris() {
+<span class="fc" id="L55">        return portalOrigins().stream().map(o -&gt; o + &quot;/signed-out&quot;).toList();</span>
+    }
+
+    static String origin(String url) {
+<span class="fc" id="L59">        java.net.URI uri = java.net.URI.create(url);</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">        return uri.getScheme() + &quot;://&quot; + uri.getHost() + (uri.getPort() &lt; 0 ? &quot;&quot; : &quot;:&quot; + uri.getPort());</span>
+    }
+
+    /** @param mcp the MCP endpoint, e.g. https://agentgate.labs.specshield.example/mcp; @param api the REST API */
+    public record Resources(String mcp, String api) {
+<span class="fc" id="L65">        public Resources {</span>
+<span class="fc" id="L66">            Objects.requireNonNull(mcp, &quot;agentgate.auth.resources.mcp&quot;);</span>
+<span class="fc" id="L67">            Objects.requireNonNull(api, &quot;agentgate.auth.resources.api&quot;);</span>
+<span class="fc" id="L68">        }</span>
+    }
+
+    /** @param rotation how often a new signing key is created; @param retention how long a retired key stays published */
+    public record Keys(Duration rotation, Duration retention) {
+<span class="fc" id="L73">        public Keys {</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            rotation = rotation == null ? Duration.ofHours(24) : rotation;</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            retention = retention == null ? Duration.ofHours(1) : retention;</span>
+<span class="fc" id="L76">        }</span>
+    }
+
+    /** @param enabled open registration at /oauth2/register; @param max registrations kept (oldest evicted) */
+    public record DynamicClients(boolean enabled, int max) {
+<span class="fc" id="L81">        public DynamicClients {</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            max = max &lt;= 0 ? 500 : max;</span>
+<span class="fc" id="L83">        }</span>
+    }
+
+    /**
+     * @param enabled accept https URLs as client ids and fetch their metadata documents
+     * @param cacheTtl upper bound for caching a fetched document
+     * @param timeout connect and read timeout of a fetch
+     * @param maxBytes largest document accepted
+     * @param maxCached documents kept in the cache
+     */
+    public record ClientMetadataDocuments(
+            boolean enabled, Duration cacheTtl, Duration timeout, int maxBytes, int maxCached) {
+<span class="fc" id="L95">        public ClientMetadataDocuments {</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">            cacheTtl = cacheTtl == null ? Duration.ofMinutes(10) : cacheTtl;</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            timeout = timeout == null ? Duration.ofSeconds(5) : timeout;</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">            maxBytes = maxBytes &lt;= 0 ? 5 * 1024 : maxBytes;</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">            maxCached = maxCached &lt;= 0 ? 500 : maxCached;</span>
+<span class="fc" id="L100">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

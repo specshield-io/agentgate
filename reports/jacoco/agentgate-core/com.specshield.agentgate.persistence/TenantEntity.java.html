@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TenantEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.persistence</a> &gt; <span class="el_source">TenantEntity.java</span></div><h1>TenantEntity.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.persistence;
+
+import com.specshield.agentgate.domain.Tenant;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.util.UUID;
+
+@Entity
+@Table(name = &quot;tenants&quot;)
+class TenantEntity {
+
+    @Id
+    @Column(name = &quot;tenant_id&quot;)
+    private UUID tenantId;
+
+    private String name;
+
+<span class="fc" id="L20">    protected TenantEntity() {}</span>
+
+<span class="fc" id="L22">    TenantEntity(Tenant tenant) {</span>
+<span class="fc" id="L23">        this.tenantId = tenant.id();</span>
+<span class="fc" id="L24">        this.name = tenant.name();</span>
+<span class="fc" id="L25">    }</span>
+
+    Tenant toDomain() {
+<span class="fc" id="L28">        return new Tenant(tenantId, name);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

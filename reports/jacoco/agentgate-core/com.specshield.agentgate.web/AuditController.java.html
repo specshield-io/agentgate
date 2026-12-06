@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuditController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.web</a> &gt; <span class="el_source">AuditController.java</span></div><h1>AuditController.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.web;
+
+import com.specshield.agentgate.application.AuditService;
+import com.specshield.agentgate.domain.Actor;
+import com.specshield.agentgate.domain.ActorType;
+import com.specshield.agentgate.domain.AuditEvent;
+import com.specshield.agentgate.web.ApiDtos.AuditPageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** The tenant's audit trail, newest first (supervisors). Read only. */
+@RestController
+@RequestMapping(path = &quot;/api/v1/audit&quot;, produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = &quot;Audit&quot;)
+@SecurityRequirement(name = &quot;bearer&quot;)
+class AuditController {
+
+    private final AuditService audit;
+
+<span class="fc" id="L31">    AuditController(AuditService audit) {</span>
+<span class="fc" id="L32">        this.audit = audit;</span>
+<span class="fc" id="L33">    }</span>
+
+    @GetMapping
+    @Operation(summary = &quot;Search the audit trail&quot;, description = &quot;`size` above 50 is treated as 50.&quot;)
+    AuditPageResponse search(
+            Actor actor,
+            @RequestParam(required = false) UUID ticketId,
+            @RequestParam(required = false) ActorType actorType,
+            @RequestParam(defaultValue = &quot;0&quot;) int page,
+            @RequestParam(defaultValue = &quot;20&quot;) int size) {
+<span class="fc" id="L43">        return AuditPageResponse.of(audit.search(actor, ticketId, actorType, Pages.of(page, size)));</span>
+    }
+
+    @GetMapping(path = &quot;/export.csv&quot;, produces = &quot;text/csv&quot;)
+    @Operation(
+            summary = &quot;Export the audit trail as CSV&quot;,
+            description =
+                    &quot;Supervisors. Same filters as search, the newest 10,000 events at most, newest first. RFC 4180;&quot;
+                            + &quot; cells that a spreadsheet would run as a formula start with a single quote.&quot;)
+    ResponseEntity&lt;byte[]&gt; export(
+            Actor actor,
+            @RequestParam(required = false) UUID ticketId,
+            @RequestParam(required = false) ActorType actorType) {
+<span class="fc" id="L56">        StringBuilder csv = new StringBuilder(Csv.row(HEADER));</span>
+<span class="fc" id="L57">        audit.export(actor, ticketId, actorType).forEach(e -&gt; csv.append(Csv.row(cells(e))));</span>
+<span class="fc" id="L58">        return ResponseEntity.ok()</span>
+<span class="fc" id="L59">                .contentType(new MediaType(&quot;text&quot;, &quot;csv&quot;, StandardCharsets.UTF_8))</span>
+<span class="fc" id="L60">                .header(HttpHeaders.CONTENT_DISPOSITION, &quot;attachment; filename=\&quot;audit.csv\&quot;&quot;)</span>
+<span class="fc" id="L61">                .body(csv.toString().getBytes(StandardCharsets.UTF_8));</span>
+    }
+
+<span class="fc" id="L64">    static final List&lt;String&gt; HEADER = List.of(</span>
+            &quot;at&quot;,
+            &quot;action&quot;,
+            &quot;actor_type&quot;,
+            &quot;actor_user_id&quot;,
+            &quot;actor_client_id&quot;,
+            &quot;ticket_id&quot;,
+            &quot;before&quot;,
+            &quot;after&quot;,
+            &quot;correlation_id&quot;);
+
+    static List&lt;String&gt; cells(AuditEvent e) {
+<span class="fc" id="L76">        return java.util.Arrays.asList(</span>
+<span class="fc" id="L77">                e.at().toString(),</span>
+<span class="fc" id="L78">                e.action().name(),</span>
+<span class="fc" id="L79">                e.actor().type().name(),</span>
+<span class="fc" id="L80">                e.actor().userId().toString(),</span>
+<span class="fc" id="L81">                e.actor().clientId(),</span>
+<span class="fc" id="L82">                e.ticketId().toString(),</span>
+<span class="fc" id="L83">                e.before(),</span>
+<span class="fc" id="L84">                e.after(),</span>
+<span class="fc" id="L85">                e.correlationId());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

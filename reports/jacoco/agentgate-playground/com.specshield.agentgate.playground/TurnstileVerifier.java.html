@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TurnstileVerifier.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-playground</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.playground</a> &gt; <span class="el_source">TurnstileVerifier.java</span></div><h1>TurnstileVerifier.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.playground;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+/**
+ * Cloudflare Turnstile server-side validation (siteverify). Tokens are single use and valid for 300 s, so every run
+ * needs a fresh one. Neither the token nor the secret is ever logged.
+ */
+@Component
+class TurnstileVerifier {
+
+    /** Cloudflare's documented maximum token length. */
+    static final int MAX_TOKEN_LENGTH = 2048;
+
+<span class="fc" id="L29">    private static final Logger log = LoggerFactory.getLogger(TurnstileVerifier.class);</span>
+
+<span class="fc" id="L31">    enum Outcome {</span>
+<span class="fc" id="L32">        PASSED,</span>
+<span class="fc" id="L33">        FAILED,</span>
+<span class="fc" id="L34">        UNAVAILABLE</span>
+    }
+
+    private final PlaygroundProperties.Turnstile settings;
+    private final RestClient http;
+
+<span class="fc" id="L40">    TurnstileVerifier(PlaygroundProperties properties) {</span>
+<span class="fc" id="L41">        this.settings = properties.turnstile();</span>
+<span class="fc" id="L42">        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(</span>
+<span class="fc" id="L43">                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());</span>
+<span class="fc" id="L44">        factory.setReadTimeout(Duration.ofSeconds(10));</span>
+<span class="fc" id="L45">        this.http = RestClient.builder().requestFactory(factory).build();</span>
+<span class="fc" id="L46">    }</span>
+
+    Outcome verify(String token, String clientIp) {
+<span class="pc bpc" id="L49" title="1 of 6 branches missed.">        if (token == null || token.isBlank() || token.length() &gt; MAX_TOKEN_LENGTH) {</span>
+<span class="fc" id="L50">            return Outcome.FAILED;</span>
+        }
+<span class="fc" id="L52">        MultiValueMap&lt;String, String&gt; form = new LinkedMultiValueMap&lt;&gt;();</span>
+<span class="fc" id="L53">        form.add(&quot;secret&quot;, settings.secret());</span>
+<span class="fc" id="L54">        form.add(&quot;response&quot;, token);</span>
+<span class="fc" id="L55">        form.add(&quot;remoteip&quot;, clientIp);</span>
+<span class="fc" id="L56">        form.add(&quot;idempotency_key&quot;, UUID.randomUUID().toString());</span>
+        try {
+<span class="fc" id="L58">            Map&lt;String, Object&gt; result = http.post()</span>
+<span class="fc" id="L59">                    .uri(settings.verifyUrl())</span>
+<span class="fc" id="L60">                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)</span>
+<span class="fc" id="L61">                    .body(form)</span>
+<span class="fc" id="L62">                    .retrieve()</span>
+<span class="fc" id="L63">                    .body(new ParameterizedTypeReference&lt;Map&lt;String, Object&gt;&gt;() {});</span>
+<span class="pc bpc" id="L64" title="1 of 4 branches missed.">            if (result != null &amp;&amp; Boolean.TRUE.equals(result.get(&quot;success&quot;))) {</span>
+<span class="fc" id="L65">                return Outcome.PASSED;</span>
+            }
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">            Object codes = result == null ? List.of() : result.getOrDefault(&quot;error-codes&quot;, List.of());</span>
+<span class="fc" id="L68">            log.info(&quot;turnstile verification failed: {}&quot;, codes);</span>
+<span class="fc" id="L69">            return Outcome.FAILED;</span>
+<span class="fc" id="L70">        } catch (RestClientException e) {</span>
+<span class="fc" id="L71">            log.warn(&quot;turnstile siteverify unreachable: {}&quot;, e.getClass().getSimpleName());</span>
+<span class="fc" id="L72">            return Outcome.UNAVAILABLE;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

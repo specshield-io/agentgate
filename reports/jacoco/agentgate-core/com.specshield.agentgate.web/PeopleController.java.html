@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PeopleController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.web</a> &gt; <span class="el_source">PeopleController.java</span></div><h1>PeopleController.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.web;
+
+import com.specshield.agentgate.application.PeopleService;
+import com.specshield.agentgate.application.TicketService;
+import com.specshield.agentgate.domain.Actor;
+import com.specshield.agentgate.domain.ActorType;
+import com.specshield.agentgate.domain.Role;
+import com.specshield.agentgate.domain.Technician;
+import com.specshield.agentgate.domain.User;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** The caller, the people of their company and its technicians: what screens need to show names. */
+@RestController
+@Tag(name = &quot;People&quot;)
+@SecurityRequirement(name = &quot;bearer&quot;)
+class PeopleController {
+
+    private final PeopleService people;
+    private final TicketService tickets;
+
+<span class="fc" id="L29">    PeopleController(PeopleService people, TicketService tickets) {</span>
+<span class="fc" id="L30">        this.people = people;</span>
+<span class="fc" id="L31">        this.tickets = tickets;</span>
+<span class="fc" id="L32">    }</span>
+
+    @GetMapping(path = &quot;/api/v1/me&quot;, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = &quot;Who the caller is: name, role and company, and whether a person or an AI agent&quot;)
+    MeResponse me(Actor actor) {
+<span class="fc" id="L37">        PeopleService.Me me = people.me(actor);</span>
+<span class="fc" id="L38">        return new MeResponse(</span>
+<span class="fc" id="L39">                me.user().id(),</span>
+<span class="fc" id="L40">                me.user().displayName(),</span>
+<span class="fc" id="L41">                me.user().role(),</span>
+<span class="fc" id="L42">                me.tenant().id(),</span>
+<span class="fc" id="L43">                me.tenant().name(),</span>
+<span class="fc" id="L44">                actor.type(),</span>
+<span class="fc" id="L45">                actor.clientId());</span>
+    }
+
+    @GetMapping(path = &quot;/api/v1/people&quot;, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = &quot;The people of the caller's company: names and roles (staff, supervisors)&quot;)
+    List&lt;PersonResponse&gt; people(Actor actor) {
+<span class="fc" id="L51">        return people.people(actor).stream().map(PersonResponse::of).toList();</span>
+    }
+
+    @GetMapping(path = &quot;/api/v1/technicians&quot;, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = &quot;The company's technicians, with skills and region (staff, supervisors)&quot;)
+    List&lt;TechnicianResponse&gt; technicians(Actor actor) {
+<span class="fc" id="L57">        return tickets.technicians(actor).stream()</span>
+<span class="fc" id="L58">                .sorted(java.util.Comparator.comparing(Technician::name))</span>
+<span class="fc" id="L59">                .map(TechnicianResponse::of)</span>
+<span class="fc" id="L60">                .toList();</span>
+    }
+
+    @Schema(description = &quot;The caller. `clientId` is the OAuth client the token was issued to.&quot;)
+<span class="fc" id="L64">    record MeResponse(</span>
+            UUID userId,
+            String displayName,
+            Role role,
+            UUID tenantId,
+            String tenantName,
+            ActorType actorType,
+            String clientId) {}
+
+<span class="fc" id="L73">    record PersonResponse(UUID id, String displayName, Role role) {</span>
+        static PersonResponse of(User u) {
+<span class="fc" id="L75">            return new PersonResponse(u.id(), u.displayName(), u.role());</span>
+        }
+    }
+
+<span class="fc" id="L79">    record TechnicianResponse(UUID id, String name, List&lt;String&gt; skills, String region) {</span>
+        static TechnicianResponse of(Technician t) {
+<span class="fc" id="L81">            return new TechnicianResponse(</span>
+<span class="fc" id="L82">                    t.id(), t.name(), t.skills().stream().sorted().toList(), t.region());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

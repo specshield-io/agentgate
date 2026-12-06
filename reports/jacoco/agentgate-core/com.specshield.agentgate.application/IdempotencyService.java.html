@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>IdempotencyService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.application</a> &gt; <span class="el_source">IdempotencyService.java</span></div><h1>IdempotencyService.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.application;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Stripe-style idempotency for creating requests, as in Ledgerline, but scoped to the caller: a key is unique per
+ * (tenant, user, client).
+ *
+ * &lt;ol&gt;
+ *   &lt;li&gt;{@link #begin}: claim the key with an IN_PROGRESS row (its own transaction). If the caller used the key
+ *       already: a different request hash gives {@link Decision.KeyReused}; still running gives
+ *       {@link Decision.InProgress}; completed gives {@link Decision.Replay}; expired is deleted and claimed again.
+ *   &lt;li&gt;The caller executes the request.
+ *   &lt;li&gt;{@link #complete} stores 2xx-4xx responses; {@link #abandon} deletes the row after a 5xx, a 429 or an
+ *       exception, so the client may retry.
+ * &lt;/ol&gt;
+ *
+ * &lt;p&gt;Known limitation (as in Ledgerline): claim, business transaction and completion are three transactions. If the
+ * process dies between the business commit and {@link #complete}, the key stays IN_PROGRESS (409) until it expires.
+ */
+@Service
+public class IdempotencyService {
+
+<span class="fc" id="L41">    public static final Duration TTL = Duration.ofHours(24);</span>
+<span class="fc" id="L42">    public static final Pattern KEY_FORMAT = Pattern.compile(&quot;[A-Za-z0-9_-]{8,128}&quot;);</span>
+
+<span class="fc" id="L44">    private static final Logger log = LoggerFactory.getLogger(IdempotencyService.class);</span>
+    private static final int MAX_CLAIM_ATTEMPTS = 3;
+
+    private final IdempotencyKeys keys;
+    private final Clock clock;
+<span class="fc" id="L49">    private final JsonMapper canonicalMapper = JsonMapper.builder()</span>
+<span class="fc" id="L50">            .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)</span>
+<span class="fc" id="L51">            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)</span>
+<span class="fc" id="L52">            .enable(DeserializationFeature.USE_BIG_INTEGER_FOR_INTS)</span>
+<span class="fc" id="L53">            .build();</span>
+
+<span class="fc" id="L55">    public IdempotencyService(IdempotencyKeys keys, Clock clock) {</span>
+<span class="fc" id="L56">        this.keys = keys;</span>
+<span class="fc" id="L57">        this.clock = clock;</span>
+<span class="fc" id="L58">    }</span>
+
+    public sealed interface Decision {
+        /** The key is claimed: execute the request, then call complete or abandon. */
+<span class="fc" id="L62">        record Proceed() implements Decision {}</span>
+
+<span class="fc" id="L64">        record Replay(StoredResponse response) implements Decision {}</span>
+
+<span class="fc" id="L66">        record KeyReused() implements Decision {}</span>
+
+<span class="nc" id="L68">        record InProgress() implements Decision {}</span>
+    }
+
+    public static boolean isValidKey(String key) {
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">        return key != null &amp;&amp; KEY_FORMAT.matcher(key).matches();</span>
+    }
+
+    public Decision begin(Caller caller, String key, String requestHash) {
+<span class="fc" id="L76">        UUID tenant = caller.tenantId();</span>
+<span class="fc" id="L77">        String who = caller.key();</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">        for (int attempt = 0; attempt &lt; MAX_CLAIM_ATTEMPTS; attempt++) {</span>
+<span class="fc" id="L79">            Instant now = clock.instant();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            if (keys.insertIfAbsent(tenant, who, key, requestHash, now, now.plus(TTL))) {</span>
+<span class="fc" id="L81">                return new Decision.Proceed();</span>
+            }
+<span class="fc" id="L83">            Optional&lt;StoredIdempotencyKey&gt; existing = keys.find(tenant, who, key);</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">            if (existing.isEmpty()) {</span>
+<span class="nc" id="L85">                continue; // deleted between our insert and select (abandoned or purged): claim again</span>
+            }
+<span class="fc" id="L87">            StoredIdempotencyKey row = existing.get();</span>
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">            if (!row.expiresAt().isAfter(now)) {</span>
+<span class="nc" id="L89">                keys.deleteIfExpired(tenant, who, key, now);</span>
+<span class="nc" id="L90">                continue; // expired keys are treated as new</span>
+            }
+<span class="fc bfc" id="L92" title="All 2 branches covered.">            if (!row.requestHash().equals(requestHash)) {</span>
+<span class="fc" id="L93">                return new Decision.KeyReused();</span>
+            }
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">            return row.completed() ? new Decision.Replay(row.response()) : new Decision.InProgress();</span>
+        }
+<span class="nc" id="L97">        return new Decision.InProgress();</span>
+    }
+
+    public void complete(Caller caller, String key, StoredResponse response) {
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">        if (!keys.complete(caller.tenantId(), caller.key(), key, response)) {</span>
+<span class="nc" id="L102">            log.warn(&quot;idempotency key was no longer IN_PROGRESS when completing; response not stored&quot;);</span>
+        }
+<span class="fc" id="L104">    }</span>
+
+    public void abandon(Caller caller, String key) {
+<span class="nc" id="L107">        keys.deleteInProgress(caller.tenantId(), caller.key(), key);</span>
+<span class="nc" id="L108">    }</span>
+
+    /** Deletes expired keys. Called hourly by {@code IdempotencyCleanupJob}. */
+    public int purgeExpired() {
+<span class="nc" id="L112">        int deleted = keys.deleteExpired(clock.instant());</span>
+<span class="nc bnc" id="L113" title="All 2 branches missed.">        if (deleted &gt; 0) {</span>
+<span class="nc" id="L114">            log.info(&quot;purged {} expired idempotency keys&quot;, deleted);</span>
+        }
+<span class="nc" id="L116">        return deleted;</span>
+    }
+
+    /**
+     * SHA-256 (hex) of {@code METHOD\npath\ncanonical-json}. Canonical JSON sorts object keys recursively and drops
+     * insignificant whitespace, so semantically identical bodies hash the same. A body that is not JSON is hashed as
+     * raw bytes (the request will fail validation anyway).
+     */
+    public String requestHash(String method, String path, byte[] body) {
+<span class="fc" id="L125">        byte[] canonicalBody = canonicalJson(body);</span>
+        try {
+<span class="fc" id="L127">            MessageDigest sha256 = MessageDigest.getInstance(&quot;SHA-256&quot;);</span>
+<span class="fc" id="L128">            sha256.update((method.toUpperCase(Locale.ROOT) + &quot;\n&quot; + path + &quot;\n&quot;).getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L129">            sha256.update(canonicalBody);</span>
+<span class="fc" id="L130">            return HexFormat.of().formatHex(sha256.digest());</span>
+<span class="nc" id="L131">        } catch (NoSuchAlgorithmException e) {</span>
+<span class="nc" id="L132">            throw new IllegalStateException(&quot;SHA-256 is required by every Java platform&quot;, e);</span>
+        }
+    }
+
+    byte[] canonicalJson(byte[] body) {
+<span class="pc bpc" id="L137" title="2 of 4 branches missed.">        if (body == null || body.length == 0) {</span>
+<span class="nc" id="L138">            return new byte[0];</span>
+        }
+        try {
+<span class="fc" id="L141">            Object tree = canonicalMapper.readValue(body, Object.class);</span>
+<span class="fc" id="L142">            return canonicalMapper.writeValueAsBytes(tree);</span>
+<span class="nc" id="L143">        } catch (JacksonException notJson) {</span>
+<span class="nc" id="L144">            return body;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

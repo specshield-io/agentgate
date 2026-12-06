@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ScopeRules.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-app</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.config</a> &gt; <span class="el_source">ScopeRules.java</span></div><h1>ScopeRules.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.config;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+
+/**
+ * Which scope each protected path needs. One table, used both for the access rules ({@link SecurityConfig}) and for the
+ * {@code scope} in the 401 and 403 challenges, so the two cannot disagree. First match wins.
+ *
+ * &lt;p&gt;Deliberately no scope grants an approval decision: only a human supervisor decides (ApprovalService).
+ */
+final class ScopeRules {
+
+    static final String READ = &quot;tickets:read&quot;;
+    static final String WRITE = &quot;tickets:write&quot;;
+    static final String ASSIGN = &quot;tickets:assign&quot;;
+
+<span class="fc" id="L22">    record Rule(HttpMethod method, List&lt;String&gt; patterns, String scope) {</span>
+        RequestMatcher[] matchers() {
+<span class="fc" id="L24">            return patterns.stream()</span>
+<span class="fc" id="L25">                    .map(p -&gt; (RequestMatcher)</span>
+<span class="fc" id="L26">                            PathPatternRequestMatcher.withDefaults().matcher(method, p))</span>
+<span class="fc" id="L27">                    .toArray(RequestMatcher[]::new);</span>
+        }
+
+        boolean matches(HttpServletRequest request) {
+<span class="fc bfc" id="L31" title="All 2 branches covered.">            for (RequestMatcher m : matchers()) {</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">                if (m.matches(request)) {</span>
+<span class="fc" id="L33">                    return true;</span>
+                }
+            }
+<span class="fc" id="L36">            return false;</span>
+        }
+    }
+
+<span class="fc" id="L40">    static final List&lt;Rule&gt; RULES = List.of(</span>
+<span class="fc" id="L41">            new Rule(HttpMethod.GET, List.of(&quot;/api/v1/tickets&quot;, &quot;/api/v1/tickets/**&quot;), READ),</span>
+            new Rule(
+                    HttpMethod.GET,
+<span class="fc" id="L44">                    List.of(</span>
+                            &quot;/api/v1/approvals&quot;,
+                            &quot;/api/v1/audit&quot;,
+                            &quot;/api/v1/audit/**&quot;,
+                            &quot;/api/v1/agent-activity&quot;,
+                            &quot;/api/v1/me&quot;,
+                            &quot;/api/v1/people&quot;,
+                            &quot;/api/v1/technicians&quot;),
+                    READ),
+<span class="fc" id="L53">            new Rule(HttpMethod.POST, List.of(&quot;/api/v1/tickets/*/assign&quot;), ASSIGN),</span>
+            new Rule(
+                    HttpMethod.POST,
+<span class="fc" id="L56">                    List.of(</span>
+                            &quot;/api/v1/tickets&quot;,
+                            &quot;/api/v1/tickets/*/start&quot;,
+                            &quot;/api/v1/tickets/*/request-completion&quot;,
+                            &quot;/api/v1/tickets/*/cancel&quot;,
+                            &quot;/api/v1/tickets/*/comments&quot;),
+                    WRITE),
+            // Any MCP request needs at least read access; per-tool scopes are checked by the tools (B4).
+<span class="fc" id="L64">            new Rule(null, List.of(SecurityConfig.MCP_ENDPOINT, SecurityConfig.MCP_ENDPOINT + &quot;/**&quot;), READ));</span>
+
+    private ScopeRules() {}
+
+    /** The scope the request needs, if a rule covers it. */
+    static Optional&lt;String&gt; requiredScope(HttpServletRequest request) {
+<span class="fc" id="L70">        return RULES.stream().filter(r -&gt; r.matches(request)).map(Rule::scope).findFirst();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Actor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.domain</a> &gt; <span class="el_source">Actor.java</span></div><h1>Actor.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.domain;
+
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The caller of a command, as established from its credentials (B3 maps a JWT to an Actor).
+ *
+ * &lt;p&gt;Every actor acts as a user of one tenant and has that user's role. An agent never has more rights than the user
+ * it acts for, and some actions are refused to agents whatever their role or scopes (see {@link TicketPolicy}).
+ * Scopes are recorded for the transport layers (REST, MCP), which check them per operation; domain policies do not
+ * grant anything because of a scope.
+ */
+public record Actor(ActorType type, UUID tenantId, UUID userId, Role role, String clientId, Set&lt;String&gt; scopes) {
+
+<span class="fc" id="L17">    public Actor {</span>
+<span class="fc" id="L18">        Objects.requireNonNull(type, &quot;type&quot;);</span>
+<span class="fc" id="L19">        Objects.requireNonNull(tenantId, &quot;tenantId&quot;);</span>
+<span class="fc" id="L20">        Objects.requireNonNull(userId, &quot;userId&quot;);</span>
+<span class="fc" id="L21">        Objects.requireNonNull(role, &quot;role&quot;);</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        scopes = scopes == null ? Set.of() : Set.copyOf(scopes);</span>
+<span class="pc bpc" id="L23" title="1 of 6 branches missed.">        if (type == ActorType.AGENT &amp;&amp; (clientId == null || clientId.isBlank())) {</span>
+<span class="fc" id="L24">            throw new IllegalArgumentException(&quot;an agent must have a clientId&quot;);</span>
+        }
+<span class="fc" id="L26">    }</span>
+
+    public static Actor human(UUID tenantId, UUID userId, Role role) {
+<span class="fc" id="L29">        return new Actor(ActorType.HUMAN, tenantId, userId, role, null, Set.of());</span>
+    }
+
+    public static Actor agent(UUID tenantId, UUID userId, Role role, String clientId, Set&lt;String&gt; scopes) {
+<span class="fc" id="L33">        return new Actor(ActorType.AGENT, tenantId, userId, role, clientId, scopes);</span>
+    }
+
+    public boolean isHuman() {
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        return type == ActorType.HUMAN;</span>
+    }
+
+    public ActorRef ref() {
+<span class="fc" id="L41">        return new ActorRef(type, userId, clientId);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

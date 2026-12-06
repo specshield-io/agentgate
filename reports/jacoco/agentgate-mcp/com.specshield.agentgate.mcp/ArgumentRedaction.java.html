@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ArgumentRedaction.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-mcp</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.mcp</a> &gt; <span class="el_source">ArgumentRedaction.java</span></div><h1>ArgumentRedaction.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.mcp;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Pattern;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * What the agent audit keeps of a tool call's arguments: a SHA-256 of their canonical JSON (to match identical calls)
+ * and a redacted copy. Free text becomes its length, the idempotency key a marker, unknown arguments a marker; only
+ * short identifiers, enums, numbers and booleans are kept. No user text or secret reaches {@code agent_audit}.
+ */
+final class ArgumentRedaction {
+
+<span class="fc" id="L21">    static final Set&lt;String&gt; FREE_TEXT =</span>
+<span class="fc" id="L22">            Set.of(&quot;title&quot;, &quot;description&quot;, &quot;site_address&quot;, &quot;body&quot;, &quot;completion_note&quot;, &quot;query&quot;);</span>
+<span class="fc" id="L23">    static final Set&lt;String&gt; IDENTIFIERS = Set.of(&quot;ticket_number&quot;, &quot;technician_id&quot;, &quot;status&quot;, &quot;priority&quot;, &quot;limit&quot;);</span>
+    static final String SECRET = &quot;[redacted]&quot;;
+
+<span class="fc" id="L26">    private static final Pattern SAFE = Pattern.compile(&quot;[A-Za-z0-9_-]{1,64}&quot;);</span>
+<span class="fc" id="L27">    private static final Pattern SAFE_KEY = Pattern.compile(&quot;[a-z_]{1,40}&quot;);</span>
+    private static final int MAX_KEYS = 20;
+
+    private ArgumentRedaction() {}
+
+    static Map&lt;String, Object&gt; redact(Map&lt;String, Object&gt; arguments) {
+<span class="fc" id="L33">        Map&lt;String, Object&gt; out = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (arguments == null) {</span>
+<span class="fc" id="L35">            return out;</span>
+        }
+<span class="fc" id="L37">        new TreeMap&lt;&gt;(arguments).forEach((key, value) -&gt; {</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            if (out.size() &gt;= MAX_KEYS) {</span>
+<span class="fc" id="L39">                return;</span>
+            }
+<span class="fc bfc" id="L41" title="All 2 branches covered.">            String name = SAFE_KEY.matcher(key).matches() ? key : &quot;[unknown argument]&quot;;</span>
+<span class="fc" id="L42">            out.put(name, redactValue(key, value));</span>
+<span class="fc" id="L43">        });</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        if (arguments.size() &gt; MAX_KEYS) {</span>
+<span class="fc" id="L45">            out.put(&quot;[more arguments]&quot;, arguments.size() - MAX_KEYS);</span>
+        }
+<span class="fc" id="L47">        return out;</span>
+    }
+
+    private static Object redactValue(String key, Object value) {
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">        if (value == null) {</span>
+<span class="nc" id="L52">            return null;</span>
+        }
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (FREE_TEXT.contains(key)) {</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">            return value instanceof String s ? &quot;[text: &quot; + s.length() + &quot; chars]&quot; : SECRET;</span>
+        }
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (IDENTIFIERS.contains(key)) {</span>
+<span class="pc bpc" id="L58" title="1 of 4 branches missed.">            if (value instanceof Number || value instanceof Boolean) {</span>
+<span class="fc" id="L59">                return value;</span>
+            }
+<span class="pc bpc" id="L61" title="1 of 4 branches missed.">            if (value instanceof String s &amp;&amp; SAFE.matcher(s).matches()) {</span>
+<span class="fc" id="L62">                return s;</span>
+            }
+        }
+<span class="fc" id="L65">        return SECRET;</span>
+    }
+
+    static String sha256(Map&lt;String, Object&gt; arguments, JsonMapper json) {
+        try {
+<span class="fc bfc" id="L70" title="All 2 branches covered.">            byte[] canonical = json.writeValueAsString(ToolManifest.canonical(arguments == null ? Map.of() : arguments))</span>
+<span class="fc" id="L71">                    .getBytes(StandardCharsets.UTF_8);</span>
+<span class="fc" id="L72">            return HexFormat.of().formatHex(MessageDigest.getInstance(&quot;SHA-256&quot;).digest(canonical));</span>
+<span class="nc" id="L73">        } catch (NoSuchAlgorithmException e) {</span>
+<span class="nc" id="L74">            throw new IllegalStateException(e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

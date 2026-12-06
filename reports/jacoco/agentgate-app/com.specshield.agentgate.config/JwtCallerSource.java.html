@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JwtCallerSource.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-app</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.config</a> &gt; <span class="el_source">JwtCallerSource.java</span></div><h1>JwtCallerSource.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.config;
+
+import com.specshield.agentgate.application.Caller;
+import com.specshield.agentgate.domain.ActorType;
+import com.specshield.agentgate.web.CallerSource;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.stereotype.Component;
+
+/**
+ * The caller behind a validated bearer token. Claims used:
+ *
+ * &lt;ul&gt;
+ *   &lt;li&gt;{@code tenant_id}: the tenant (UUID); {@code sub}: the user (UUID) the token acts for;
+ *   &lt;li&gt;{@code client_id}: the OAuth client. Only the first-party clients in {@code agentgate.security.human-client-ids}
+ *       (the portal) make a HUMAN caller; every other client is an AGENT acting for the user;
+ *   &lt;li&gt;{@code scope}: the granted scopes.
+ * &lt;/ul&gt;
+ *
+ * &lt;p&gt;The role is not read from the token: it comes from the directory. A token without a tenant user (for example a
+ * client-credentials token) yields no caller, and the ticket API answers 403. The authorization server issues these
+ * claims (auth-server: AccessTokenCustomizer).
+ */
+@Component
+@EnableConfigurationProperties(JwtCallerSource.Properties.class)
+public class JwtCallerSource implements CallerSource {
+
+    public static final String TENANT_CLAIM = &quot;tenant_id&quot;;
+    public static final String CLIENT_CLAIM = &quot;client_id&quot;;
+
+    private final Set&lt;String&gt; humanClients;
+
+<span class="fc" id="L44">    public JwtCallerSource(Properties properties) {</span>
+<span class="fc" id="L45">        this.humanClients = Set.copyOf(properties.humanClientIds());</span>
+<span class="fc" id="L46">    }</span>
+
+    @Override
+    public Optional&lt;Caller&gt; current(HttpServletRequest request) {
+<span class="fc" id="L50">        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">        if (!(authentication instanceof JwtAuthenticationToken token)) {</span>
+<span class="nc" id="L52">            return Optional.empty();</span>
+        }
+<span class="fc" id="L54">        return fromJwt(token.getToken());</span>
+    }
+
+    Optional&lt;Caller&gt; fromJwt(Jwt jwt) {
+<span class="fc" id="L58">        Optional&lt;UUID&gt; tenant = uuid(jwt.getClaimAsString(TENANT_CLAIM));</span>
+<span class="fc" id="L59">        Optional&lt;UUID&gt; user = uuid(jwt.getSubject());</span>
+<span class="fc" id="L60">        String client = jwt.getClaimAsString(CLIENT_CLAIM);</span>
+<span class="pc bpc" id="L61" title="2 of 8 branches missed.">        if (tenant.isEmpty() || user.isEmpty() || client == null || client.isBlank()) {</span>
+<span class="fc" id="L62">            return Optional.empty();</span>
+        }
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        ActorType type = humanClients.contains(client) ? ActorType.HUMAN : ActorType.AGENT;</span>
+<span class="fc" id="L65">        return Optional.of(new Caller(tenant.get(), user.get(), type, client, scopes(jwt)));</span>
+    }
+
+    /**
+     * The {@code scope} claim as a set. RFC 9068 makes it a space-separated string; Spring Authorization Server issues a
+     * JSON array. Both are accepted: reading the array as a string gave &quot;[a, b]&quot; and no scope ever matched.
+     */
+    static Set&lt;String&gt; scopes(Jwt jwt) {
+<span class="fc" id="L73">        Object claim = jwt.getClaims().get(&quot;scope&quot;);</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        if (claim instanceof java.util.Collection&lt;?&gt; values) {</span>
+<span class="fc" id="L75">            return values.stream()</span>
+<span class="fc" id="L76">                    .map(String::valueOf)</span>
+<span class="fc" id="L77">                    .map(String::trim)</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">                    .filter(s -&gt; !s.isEmpty())</span>
+<span class="fc" id="L79">                    .collect(Collectors.toUnmodifiableSet());</span>
+        }
+<span class="fc bfc" id="L81" title="All 4 branches covered.">        if (!(claim instanceof String scope) || scope.isBlank()) {</span>
+<span class="fc" id="L82">            return Set.of();</span>
+        }
+<span class="fc" id="L84">        return Arrays.stream(scope.trim().split(&quot;\\s+&quot;)).collect(Collectors.toUnmodifiableSet());</span>
+    }
+
+    private static Optional&lt;UUID&gt; uuid(String value) {
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L89">            return Optional.empty();</span>
+        }
+        try {
+<span class="fc" id="L92">            return Optional.of(UUID.fromString(value));</span>
+<span class="fc" id="L93">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L94">            return Optional.empty();</span>
+        }
+    }
+
+    /** @param humanClientIds OAuth clients that are first-party human interfaces (the portal). */
+    @ConfigurationProperties(&quot;agentgate.security&quot;)
+    public record Properties(List&lt;String&gt; humanClientIds) {
+<span class="fc" id="L101">        public Properties {</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">            humanClientIds = humanClientIds == null ? List.of() : List.copyOf(humanClientIds);</span>
+<span class="fc" id="L103">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

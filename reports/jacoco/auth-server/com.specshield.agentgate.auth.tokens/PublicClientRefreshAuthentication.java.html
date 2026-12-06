@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PublicClientRefreshAuthentication.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.tokens</a> &gt; <span class="el_source">PublicClientRefreshAuthentication.java</span></div><h1>PublicClientRefreshAuthentication.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.tokens;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Map;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
+import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientAuthenticationToken;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.security.web.authentication.AuthenticationConverter;
+
+/**
+ * Lets a public client (no secret) use the refresh token grant: it identifies itself with {@code client_id} only, and
+ * the rotating refresh token is the credential. Spring Authorization Server authenticates public clients only for the
+ * authorization code grant (with the PKCE verifier); this adds the refresh case and nothing else.
+ */
+public final class PublicClientRefreshAuthentication {
+
+    private PublicClientRefreshAuthentication() {}
+
+    /** A refresh token request with a client_id parameter and no client credentials. */
+<span class="fc" id="L28">    public static final class Converter implements AuthenticationConverter {</span>
+        @Override
+        public Authentication convert(HttpServletRequest request) {
+<span class="pc bpc" id="L31" title="1 of 2 branches missed.">            if (!&quot;POST&quot;.equals(request.getMethod())</span>
+                    || !AuthorizationGrantType.REFRESH_TOKEN
+<span class="fc" id="L33">                            .getValue()</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">                            .equals(request.getParameter(OAuth2ParameterNames.GRANT_TYPE))</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">                    || request.getHeader(HttpHeaders.AUTHORIZATION) != null</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">                    || request.getParameter(OAuth2ParameterNames.CLIENT_SECRET) != null</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">                    || request.getParameter(&quot;client_assertion&quot;) != null) {</span>
+<span class="fc" id="L38">                return null;</span>
+            }
+<span class="fc" id="L40">            String[] clientIds = request.getParameterValues(OAuth2ParameterNames.CLIENT_ID);</span>
+<span class="pc bpc" id="L41" title="3 of 6 branches missed.">            if (clientIds == null || clientIds.length != 1 || clientIds[0].isBlank()) {</span>
+<span class="nc" id="L42">                return null;</span>
+            }
+<span class="fc" id="L44">            return new OAuth2ClientAuthenticationToken(</span>
+                    clientIds[0],
+                    ClientAuthenticationMethod.NONE,
+                    null,
+<span class="fc" id="L48">                    Map.of(OAuth2ParameterNames.GRANT_TYPE, AuthorizationGrantType.REFRESH_TOKEN.getValue()));</span>
+        }
+    }
+
+    /** Authenticates such a request if the client is public and allowed to refresh. */
+    public static final class Provider implements AuthenticationProvider {
+
+        private final RegisteredClientRepository clients;
+
+<span class="fc" id="L57">        public Provider(RegisteredClientRepository clients) {</span>
+<span class="fc" id="L58">            this.clients = clients;</span>
+<span class="fc" id="L59">        }</span>
+
+        @Override
+        public Authentication authenticate(Authentication authentication) {
+<span class="fc" id="L63">            OAuth2ClientAuthenticationToken token = (OAuth2ClientAuthenticationToken) authentication;</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">            if (!ClientAuthenticationMethod.NONE.equals(token.getClientAuthenticationMethod())</span>
+                    || !AuthorizationGrantType.REFRESH_TOKEN
+<span class="fc" id="L66">                            .getValue()</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">                            .equals(token.getAdditionalParameters().get(OAuth2ParameterNames.GRANT_TYPE))) {</span>
+<span class="fc" id="L68">                return null;</span>
+            }
+<span class="fc" id="L70">            RegisteredClient client = clients.findByClientId(String.valueOf(token.getPrincipal()));</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">            if (client == null</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">                    || !client.getClientAuthenticationMethods().contains(ClientAuthenticationMethod.NONE)</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">                    || !client.getAuthorizationGrantTypes().contains(AuthorizationGrantType.REFRESH_TOKEN)) {</span>
+<span class="nc" id="L74">                throw new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_CLIENT);</span>
+            }
+<span class="fc" id="L76">            return new OAuth2ClientAuthenticationToken(client, ClientAuthenticationMethod.NONE, null);</span>
+        }
+
+        @Override
+        public boolean supports(Class&lt;?&gt; authentication) {
+<span class="fc" id="L81">            return OAuth2ClientAuthenticationToken.class.isAssignableFrom(authentication);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

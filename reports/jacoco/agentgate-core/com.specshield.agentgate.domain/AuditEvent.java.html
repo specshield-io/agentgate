@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuditEvent.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.domain</a> &gt; <span class="el_source">AuditEvent.java</span></div><h1>AuditEvent.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.domain;
+
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * One audited change. Append-only: once written it is never updated or deleted (the database enforces this).
+ *
+ * &lt;p&gt;{@code before} and {@code after} are short summaries of status and assignment only. They never contain text
+ * written by users (titles, descriptions, notes, reasons), so the audit log cannot carry an injected instruction.
+ */
+public record AuditEvent(
+        UUID tenantId,
+        ActorRef actor,
+        AuditAction action,
+        UUID ticketId,
+        String before,
+        String after,
+        String correlationId,
+        Instant at) {
+
+<span class="fc" id="L23">    public AuditEvent {</span>
+<span class="fc" id="L24">        Objects.requireNonNull(tenantId, &quot;tenantId&quot;);</span>
+<span class="fc" id="L25">        Objects.requireNonNull(actor, &quot;actor&quot;);</span>
+<span class="fc" id="L26">        Objects.requireNonNull(action, &quot;action&quot;);</span>
+<span class="fc" id="L27">        Objects.requireNonNull(ticketId, &quot;ticketId&quot;);</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        before = before == null ? &quot;&quot; : before;</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        after = after == null ? &quot;&quot; : after;</span>
+<span class="fc" id="L30">        correlationId = Text.required(correlationId, &quot;correlationId&quot;, 1, 64);</span>
+<span class="fc" id="L31">        Objects.requireNonNull(at, &quot;at&quot;);</span>
+<span class="fc" id="L32">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AudienceValidator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-app</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.config</a> &gt; <span class="el_source">AudienceValidator.java</span></div><h1>AudienceValidator.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.config;
+
+import java.util.List;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
+
+/**
+ * Accepts a token only if its audience is exactly this resource: one {@code aud} value, equal to the resource URL as a
+ * string (no prefix match, no extra audiences). A token issued for the other resource, or for anything else, is
+ * rejected, so a token can never be passed through from one service to another (MCP authorization, RFC 8707).
+ */
+final class AudienceValidator implements OAuth2TokenValidator&lt;Jwt&gt; {
+
+    private final String resource;
+
+<span class="fc" id="L19">    AudienceValidator(String resource) {</span>
+<span class="fc" id="L20">        this.resource = resource;</span>
+<span class="fc" id="L21">    }</span>
+
+    @Override
+    public OAuth2TokenValidatorResult validate(Jwt jwt) {
+<span class="fc" id="L25">        List&lt;String&gt; audience = jwt.getAudience();</span>
+<span class="fc bfc" id="L26" title="All 6 branches covered.">        if (audience != null &amp;&amp; audience.size() == 1 &amp;&amp; resource.equals(audience.getFirst())) {</span>
+<span class="fc" id="L27">            return OAuth2TokenValidatorResult.success();</span>
+        }
+<span class="fc" id="L29">        return OAuth2TokenValidatorResult.failure(</span>
+                new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, &quot;The token is not for this resource.&quot;, null));
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,27 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+agentgate-mcp,com.specshield.agentgate.mcp,ArgumentValidator,13,86,4,10,1,21,4,6,0,3
+agentgate-mcp,com.specshield.agentgate.mcp,McpProperties,2,55,2,8,0,12,2,5,0,2
+agentgate-mcp,com.specshield.agentgate.mcp,SuspiciousActivityMonitor,0,132,0,12,0,35,0,11,0,5
+agentgate-mcp,com.specshield.agentgate.mcp,McpServerConfig,0,44,0,0,0,10,0,7,0,7
+agentgate-mcp,com.specshield.agentgate.mcp,AgentRateLimiter.Buckets,0,9,0,0,0,1,0,1,0,1
+agentgate-mcp,com.specshield.agentgate.mcp,McpCallContext,28,74,3,9,6,11,5,8,2,5
+agentgate-mcp,com.specshield.agentgate.mcp,AgentRateLimiter.ClockTimeMeter,2,19,0,0,1,3,1,2,1,2
+agentgate-mcp,com.specshield.agentgate.mcp,ToolError,0,13,0,0,0,4,0,2,0,2
+agentgate-mcp,com.specshield.agentgate.mcp,UntrustedContent.Source,0,32,0,0,0,6,0,2,0,2
+agentgate-mcp,com.specshield.agentgate.mcp,ToolError.Kind,0,62,0,0,0,11,0,2,0,2
+agentgate-mcp,com.specshield.agentgate.mcp,ToolSchemas,0,190,0,0,0,27,0,2,0,2
+agentgate-mcp,com.specshield.agentgate.mcp,McpManifestController,42,72,2,0,6,18,3,2,2,2
+agentgate-mcp,com.specshield.agentgate.mcp,ToolManifest,11,196,1,5,2,43,2,16,1,14
+agentgate-mcp,com.specshield.agentgate.mcp,AgentResources,12,73,1,1,3,24,1,5,0,5
+agentgate-mcp,com.specshield.agentgate.mcp,ToolManifest.new TypeReference() {...},0,3,0,0,0,1,0,1,0,1
+agentgate-mcp,com.specshield.agentgate.mcp,AgentTool.Output,0,9,0,0,0,1,0,1,0,1
+agentgate-mcp,com.specshield.agentgate.mcp,AgentTool,0,82,1,3,0,16,1,4,0,3
+agentgate-mcp,com.specshield.agentgate.mcp,ArgumentRedaction,9,136,4,22,3,29,4,14,0,5
+agentgate-mcp,com.specshield.agentgate.mcp,TicketTools,3,661,2,8,0,113,2,24,0,21
+agentgate-mcp,com.specshield.agentgate.mcp,UntrustedContent,0,124,1,11,0,28,1,10,0,5
+agentgate-mcp,com.specshield.agentgate.mcp,OutputHygiene,4,158,6,22,0,30,5,17,0,8
+agentgate-mcp,com.specshield.agentgate.mcp,AgentRateLimiter,0,114,0,4,0,23,0,9,0,7
+agentgate-mcp,com.specshield.agentgate.mcp,Views,0,324,0,6,0,55,0,11,0,8
+agentgate-mcp,com.specshield.agentgate.mcp,AgentPrompts,12,83,4,4,1,20,4,3,0,3
+agentgate-mcp,com.specshield.agentgate.mcp,ToolSchemas.new TypeReference() {...},0,3,0,0,0,1,0,1,0,1
+agentgate-mcp,com.specshield.agentgate.mcp,ToolExecutor,2,540,1,30,0,107,1,31,0,13

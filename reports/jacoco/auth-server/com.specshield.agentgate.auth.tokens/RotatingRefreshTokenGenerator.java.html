@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RotatingRefreshTokenGenerator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.tokens</a> &gt; <span class="el_source">RotatingRefreshTokenGenerator.java</span></div><h1>RotatingRefreshTokenGenerator.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.tokens;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Base64;
+import org.springframework.security.crypto.keygen.Base64StringKeyGenerator;
+import org.springframework.security.crypto.keygen.StringKeyGenerator;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.OAuth2RefreshToken;
+import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenContext;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
+
+/**
+ * Opaque refresh tokens, also for public clients (the portal and MCP clients), which Spring Authorization Server does
+ * not issue by default. OAuth 2.1 allows that when refresh tokens rotate: every client has {@code reuseRefreshTokens}
+ * off, so each use returns a new refresh token and the old one stops working.
+ *
+ * &lt;p&gt;The lifetime is absolute: a rotated token keeps the expiry of the token it replaces, so a chain ends
+ * {@code refreshTokenTimeToLive} (8 hours) after sign-in.
+ */
+public class RotatingRefreshTokenGenerator implements OAuth2TokenGenerator&lt;OAuth2RefreshToken&gt; {
+
+<span class="fc" id="L25">    private final StringKeyGenerator tokens =</span>
+<span class="fc" id="L26">            new Base64StringKeyGenerator(Base64.getUrlEncoder().withoutPadding(), 96);</span>
+    private final Clock clock;
+
+<span class="fc" id="L29">    public RotatingRefreshTokenGenerator(Clock clock) {</span>
+<span class="fc" id="L30">        this.clock = clock;</span>
+<span class="fc" id="L31">    }</span>
+
+    @Override
+    public OAuth2RefreshToken generate(OAuth2TokenContext context) {
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">        if (!OAuth2TokenType.REFRESH_TOKEN.equals(context.getTokenType())</span>
+<span class="fc" id="L36">                || !context.getRegisteredClient()</span>
+<span class="fc" id="L37">                        .getAuthorizationGrantTypes()</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">                        .contains(AuthorizationGrantType.REFRESH_TOKEN)) {</span>
+<span class="nc" id="L39">            return null;</span>
+        }
+<span class="fc" id="L41">        Instant issuedAt = clock.instant();</span>
+<span class="fc" id="L42">        Instant expiresAt =</span>
+<span class="fc" id="L43">                issuedAt.plus(context.getRegisteredClient().getTokenSettings().getRefreshTokenTimeToLive());</span>
+<span class="fc" id="L44">        OAuth2Authorization authorization = context.getAuthorization();</span>
+<span class="pc bpc" id="L45" title="1 of 4 branches missed.">        if (AuthorizationGrantType.REFRESH_TOKEN.equals(context.getAuthorizationGrantType())</span>
+                &amp;&amp; authorization != null
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">                &amp;&amp; authorization.getRefreshToken() != null</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">                &amp;&amp; authorization.getRefreshToken().getToken().getExpiresAt() != null) {</span>
+<span class="fc" id="L49">            expiresAt = authorization.getRefreshToken().getToken().getExpiresAt();</span>
+        }
+<span class="fc" id="L51">        return new OAuth2RefreshToken(tokens.generateKey(), issuedAt, expiresAt);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

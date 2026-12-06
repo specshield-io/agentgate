@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>McpServerConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-mcp</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.mcp</a> &gt; <span class="el_source">McpServerConfig.java</span></div><h1>McpServerConfig.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.mcp;
+
+import com.specshield.agentgate.web.CallerSource;
+import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
+import java.util.List;
+import org.springframework.ai.mcp.customizer.McpStatelessSyncServerCustomizer;
+import org.springframework.ai.mcp.server.webmvc.transport.WebMvcStatelessServerTransport;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Wires the MCP server (Spring AI 2.0, stateless Streamable HTTP at {@code /mcp}): the transport, so that each request's
+ * caller travels to the tools ({@link McpCallContext}); the six tools; two resources; one prompt. Spring AI builds the
+ * server from these beans, with name, version and instructions from {@code spring.ai.mcp.server.*}.
+ */
+@Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(McpProperties.class)
+<span class="fc" id="L22">public class McpServerConfig {</span>
+
+    /** Replaces Spring AI's default transport (same endpoint and JSON mapper) to add the caller context extractor. */
+    @Bean
+    WebMvcStatelessServerTransport webMvcStatelessServerTransport(
+            JsonMapper jsonMapper,
+            @Value(&quot;${spring.ai.mcp.server.streamable-http.mcp-endpoint:/mcp}&quot;) String endpoint,
+            CallerSource callers) {
+<span class="fc" id="L30">        return WebMvcStatelessServerTransport.builder()</span>
+<span class="fc" id="L31">                .jsonMapper(new JacksonMcpJsonMapper(jsonMapper))</span>
+<span class="fc" id="L32">                .messageEndpoint(endpoint)</span>
+<span class="fc" id="L33">                .contextExtractor(McpCallContext.extractor(callers))</span>
+<span class="fc" id="L34">                .build();</span>
+    }
+
+    /**
+     * Tool arguments are validated by {@link ToolExecutor} (after the scope check, with {@code validation: ...} messages
+     * that name the field), so the SDK's own validation, which answers in another format, is switched off. Tool names
+     * are checked strictly.
+     */
+    @Bean
+    McpStatelessSyncServerCustomizer agentGateServerCustomizer() {
+<span class="fc" id="L44">        return spec -&gt; spec.validateToolInputs(false).strictToolNameValidation(true);</span>
+    }
+
+    /**
+     * The six tools. Spring AI collects beans of type {@code List&lt;SyncToolSpecification&gt;} (not single specifications),
+     * so tools, resources and prompts are each one list bean.
+     */
+    @Bean
+    List&lt;McpStatelessServerFeatures.SyncToolSpecification&gt; agentGateTools(TicketTools tools, ToolExecutor executor) {
+<span class="fc" id="L53">        return tools.tools().stream().map(executor::specification).toList();</span>
+    }
+
+    @Bean
+    List&lt;McpStatelessServerFeatures.SyncResourceSpecification&gt; agentGateResources(JsonMapper jsonMapper) {
+<span class="fc" id="L58">        return List.of(AgentResources.ticketSchema(jsonMapper), AgentResources.agentRules());</span>
+    }
+
+    @Bean
+    List&lt;McpStatelessServerFeatures.SyncPromptSpecification&gt; agentGatePrompts() {
+<span class="fc" id="L63">        return List.of(AgentPrompts.triage());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

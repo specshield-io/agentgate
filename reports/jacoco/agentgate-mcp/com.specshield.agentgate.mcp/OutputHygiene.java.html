@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OutputHygiene.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-mcp</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.mcp</a> &gt; <span class="el_source">OutputHygiene.java</span></div><h1>OutputHygiene.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.mcp;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Cleans end-user text before an agent sees it. In this order:
+ *
+ * &lt;ol&gt;
+ *   &lt;li&gt;removes control characters (keeping new lines and tabs) and every Unicode format character: zero-width
+ *       characters, bidirectional overrides and isolates, the byte-order mark, and the invisible tag characters used to
+ *       smuggle instructions;
+ *   &lt;li&gt;neutralises Markdown links and images, {@code [text](url)} and {@code ![alt](url)} become
+ *       {@code text (link: url)}, so a client never renders a clickable or auto-loading link from ticket text;
+ *   &lt;li&gt;masks email addresses and phone numbers (agents always get masked text; people see it via REST);
+ *   &lt;li&gt;caps the text at {@link #MAX_CHARS} characters followed by {@link #TRUNCATED}.
+ * &lt;/ol&gt;
+ */
+public final class OutputHygiene {
+
+    public static final int MAX_CHARS = 2_000;
+    public static final String TRUNCATED = &quot;[truncated]&quot;;
+    public static final String EMAIL_MASK = &quot;[email hidden]&quot;;
+    public static final String PHONE_MASK = &quot;[phone hidden]&quot;;
+
+<span class="fc" id="L26">    private static final Pattern MARKDOWN_LINK = Pattern.compile(</span>
+            &quot;!?\\[([^\\]\\n]{0,200})\\]\\(\\s*&lt;?([^()\\s&gt;]{1,2048})&gt;?(?:\\s+\&quot;[^\&quot;\\n]{0,200}\&quot;)?\\s*\\)&quot;);
+<span class="fc" id="L28">    private static final Pattern AUTOLINK = Pattern.compile(&quot;&lt;((?:https?|ftp|mailto):[^&lt;&gt;\\s]{1,2048})&gt;&quot;);</span>
+<span class="fc" id="L29">    private static final Pattern EMAIL = Pattern.compile(</span>
+            &quot;(?i)(?&lt;![A-Z0-9._%+-])[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\\.[A-Z0-9-]{1,63})*\\.[A-Z]{2,24}&quot;);
+    /** North American numbers in the usual forms, optionally with +1: 555-555-0100, (555) 555 0100, 555.555.0100. */
+<span class="fc" id="L32">    private static final Pattern PHONE =</span>
+<span class="fc" id="L33">            Pattern.compile(&quot;(?&lt;![\\w+])(?:\\+?1[\\s.-]?)?(?:\\(\\d{3}\\)|\\d{3})[\\s.-]?\\d{3}[\\s.-]?\\d{4}(?!\\w)&quot;);</span>
+
+    private OutputHygiene() {}
+
+    /** All four steps: what agents receive. */
+    public static String forAgent(String text) {
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        return text == null ? null : truncate(mask(neutraliseLinks(strip(text))));</span>
+    }
+
+    /** Control and format characters removed; CR LF and the Unicode line separators become LF. */
+    public static String strip(String text) {
+<span class="fc" id="L44">        StringBuilder out = new StringBuilder(text.length());</span>
+<span class="fc" id="L45">        String normalised = text.replace(&quot;\r\n&quot;, &quot;\n&quot;);</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        for (int i = 0; i &lt; normalised.length(); ) {</span>
+<span class="fc" id="L47">            int cp = normalised.codePointAt(i);</span>
+<span class="fc" id="L48">            i += Character.charCount(cp);</span>
+<span class="fc" id="L49">            int type = Character.getType(cp);</span>
+<span class="fc bfc" id="L50" title="All 4 branches covered.">            if (cp == '\n' || cp == '\t') {</span>
+<span class="fc" id="L51">                out.append((char) cp);</span>
+<span class="pc bpc" id="L52" title="2 of 6 branches missed.">            } else if (cp == '\r' || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR) {</span>
+<span class="fc" id="L53">                out.append('\n');</span>
+<span class="pc bpc" id="L54" title="4 of 10 branches missed.">            } else if (type == Character.CONTROL</span>
+                    || type == Character.FORMAT
+                    || type == Character.SURROGATE
+                    || type == Character.UNASSIGNED &amp;&amp; cp &gt;= 0xE0000) {
+                // dropped: invisible to people, visible to models
+            } else {
+<span class="fc" id="L60">                out.appendCodePoint(cp);</span>
+            }
+<span class="fc" id="L62">        }</span>
+<span class="fc" id="L63">        return out.toString();</span>
+    }
+
+    public static String neutraliseLinks(String text) {
+<span class="fc" id="L67">        String links = MARKDOWN_LINK</span>
+<span class="fc" id="L68">                .matcher(text)</span>
+<span class="fc" id="L69">                .replaceAll(m -&gt; Matcher.quoteReplacement(m.group(1) + &quot; (link: &quot; + m.group(2) + &quot;)&quot;));</span>
+<span class="fc" id="L70">        return AUTOLINK.matcher(links).replaceAll(m -&gt; Matcher.quoteReplacement(m.group(1)));</span>
+    }
+
+    public static String mask(String text) {
+<span class="fc" id="L74">        String emails = EMAIL.matcher(text).replaceAll(Matcher.quoteReplacement(EMAIL_MASK));</span>
+<span class="fc" id="L75">        return PHONE.matcher(emails).replaceAll(Matcher.quoteReplacement(PHONE_MASK));</span>
+    }
+
+    /** At most {@link #MAX_CHARS} characters, never splitting a surrogate pair, then the marker. */
+    public static String truncate(String text) {
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        if (text.length() &lt;= MAX_CHARS) {</span>
+<span class="fc" id="L81">            return text;</span>
+        }
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        int end = Character.isHighSurrogate(text.charAt(MAX_CHARS - 1)) ? MAX_CHARS - 1 : MAX_CHARS;</span>
+<span class="fc" id="L84">        return text.substring(0, end) + TRUNCATED;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AgentRateLimiter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-mcp</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.mcp</a> &gt; <span class="el_source">AgentRateLimiter.java</span></div><h1>AgentRateLimiter.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.mcp;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.specshield.agentgate.application.Caller;
+import io.github.bucket4j.Bucket;
+import io.github.bucket4j.ConsumptionProbe;
+import io.github.bucket4j.TimeMeter;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import org.springframework.stereotype.Component;
+
+/**
+ * Token buckets per agent: one per OAuth client acting for one subject (tenant, user, client). Every tool call takes a
+ * token from the calls bucket; write tools also from the writes bucket. Both refill completely once a minute, so the
+ * 31st call within a minute is refused whatever the timing. Buckets live in this instance's memory (the demo runs one
+ * app instance; several instances would each allow the limit).
+ */
+@Component
+public class AgentRateLimiter {
+
+    private final McpProperties properties;
+    private final TimeMeter time;
+<span class="fc" id="L25">    private final Cache&lt;String, Buckets&gt; buckets = Caffeine.newBuilder()</span>
+<span class="fc" id="L26">            .expireAfterAccess(Duration.ofMinutes(5))</span>
+<span class="fc" id="L27">            .maximumSize(100_000)</span>
+<span class="fc" id="L28">            .build();</span>
+
+<span class="fc" id="L30">    public AgentRateLimiter(McpProperties properties, Clock clock) {</span>
+<span class="fc" id="L31">        this.properties = properties;</span>
+<span class="fc" id="L32">        this.time = new ClockTimeMeter(clock);</span>
+<span class="fc" id="L33">    }</span>
+
+    /** Takes the tokens or throws {@link ToolError.Kind#RATE_LIMITED} saying when to retry. */
+    void acquire(Caller caller, boolean write) {
+<span class="fc" id="L37">        Buckets b = buckets.get(caller.tenantId() + &quot;/&quot; + caller.key(), k -&gt; newBuckets());</span>
+<span class="fc" id="L38">        refuseUnless(b.calls().tryConsumeAndReturnRemaining(1), properties.callsPerMinute() + &quot; tool calls&quot;);</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        if (write) {</span>
+<span class="fc" id="L40">            refuseUnless(b.writes().tryConsumeAndReturnRemaining(1), properties.writesPerMinute() + &quot; writes&quot;);</span>
+        }
+<span class="fc" id="L42">    }</span>
+
+    private static void refuseUnless(ConsumptionProbe probe, String limit) {
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (!probe.isConsumed()) {</span>
+<span class="fc" id="L46">            long seconds = Math.max(</span>
+<span class="fc" id="L47">                    1, Duration.ofNanos(probe.getNanosToWaitForRefill()).toSeconds() + 1);</span>
+<span class="fc" id="L48">            throw new ToolError(</span>
+                    ToolError.Kind.RATE_LIMITED,
+                    &quot;Too many requests: at most &quot; + limit + &quot; per minute for this client and user. retry_after: &quot;
+                            + seconds + &quot; seconds.&quot;);
+        }
+<span class="fc" id="L53">    }</span>
+
+    private Buckets newBuckets() {
+<span class="fc" id="L56">        return new Buckets(bucket(properties.callsPerMinute()), bucket(properties.writesPerMinute()));</span>
+    }
+
+    private Bucket bucket(int perMinute) {
+<span class="fc" id="L60">        return Bucket.builder()</span>
+<span class="fc" id="L61">                .addLimit(limit -&gt; limit.capacity(perMinute).refillIntervally(perMinute, Duration.ofMinutes(1)))</span>
+<span class="fc" id="L62">                .withCustomTimePrecision(time)</span>
+<span class="fc" id="L63">                .build();</span>
+    }
+
+<span class="fc" id="L66">    private record Buckets(Bucket calls, Bucket writes) {}</span>
+
+    /** Bucket4j time from the injected clock (AGENTS.md: no wall-clock reads in production code). */
+<span class="fc" id="L69">    private record ClockTimeMeter(Clock clock) implements TimeMeter {</span>
+        @Override
+        public long currentTimeNanos() {
+<span class="fc" id="L72">            Instant now = clock.instant();</span>
+<span class="fc" id="L73">            return now.getEpochSecond() * 1_000_000_000L + now.getNano();</span>
+        }
+
+        @Override
+        public boolean isWallClockBased() {
+<span class="nc" id="L78">            return true;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

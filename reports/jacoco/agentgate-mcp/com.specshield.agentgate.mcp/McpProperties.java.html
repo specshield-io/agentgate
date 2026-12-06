@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>McpProperties.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-mcp</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.mcp</a> &gt; <span class="el_source">McpProperties.java</span></div><h1>McpProperties.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.mcp;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * MCP server settings ({@code agentgate.mcp.*}).
+ *
+ * @param reviewUrlBase where a supervisor reviews a completion request; the approval id is appended
+ * @param callsPerMinute tool calls per minute for one client acting for one user (default 30)
+ * @param writesPerMinute write tool calls per minute for one client acting for one user (default 5)
+ */
+@ConfigurationProperties(&quot;agentgate.mcp&quot;)
+public record McpProperties(String reviewUrlBase, Integer callsPerMinute, Integer writesPerMinute) {
+
+<span class="fc" id="L15">    public McpProperties {</span>
+<span class="pc bpc" id="L16" title="1 of 4 branches missed.">        reviewUrlBase = reviewUrlBase == null || reviewUrlBase.isBlank()</span>
+<span class="fc" id="L17">                ? &quot;http://127.0.0.1:8080/approvals/&quot;</span>
+<span class="pc bpc" id="L18" title="1 of 2 branches missed.">                : (reviewUrlBase.endsWith(&quot;/&quot;) ? reviewUrlBase : reviewUrlBase + &quot;/&quot;);</span>
+<span class="fc" id="L19">        callsPerMinute = positive(callsPerMinute, 30, &quot;callsPerMinute&quot;);</span>
+<span class="fc" id="L20">        writesPerMinute = positive(writesPerMinute, 5, &quot;writesPerMinute&quot;);</span>
+<span class="fc" id="L21">    }</span>
+
+    private static int positive(Integer value, int fallback, String name) {
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L25">            return fallback;</span>
+        }
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        if (value &lt; 1) {</span>
+<span class="fc" id="L28">            throw new IllegalArgumentException(&quot;agentgate.mcp.&quot; + name + &quot; must be at least 1&quot;);</span>
+        }
+<span class="fc" id="L30">        return value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

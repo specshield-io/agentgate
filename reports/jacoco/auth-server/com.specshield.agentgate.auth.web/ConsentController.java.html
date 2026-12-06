@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConsentController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.web</a> &gt; <span class="el_source">ConsentController.java</span></div><h1>ConsentController.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.web;
+
+import com.specshield.agentgate.auth.clients.ClientMetadataDocuments;
+import com.specshield.agentgate.auth.clients.Scopes;
+import com.specshield.agentgate.auth.users.DemoPersonas;
+import java.net.URI;
+import java.security.Principal;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsent;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+/**
+ * The consent screen: who is asking (client name, where it sends you back to, whether it is identified by a metadata
+ * document), what it may do in plain English, and what it can never do.
+ */
+@Controller
+class ConsentController {
+
+    private final RegisteredClientRepository clients;
+    private final OAuth2AuthorizationConsentService consents;
+
+<span class="fc" id="L31">    ConsentController(RegisteredClientRepository clients, OAuth2AuthorizationConsentService consents) {</span>
+<span class="fc" id="L32">        this.clients = clients;</span>
+<span class="fc" id="L33">        this.consents = consents;</span>
+<span class="fc" id="L34">    }</span>
+
+<span class="fc" id="L36">    record ScopeView(String value, String description, boolean alreadyGranted) {}</span>
+
+    @GetMapping(&quot;/oauth2/consent&quot;)
+    String consent(
+            Principal principal,
+            Model model,
+            @RequestParam(&quot;client_id&quot;) String clientId,
+            @RequestParam(name = &quot;scope&quot;, defaultValue = &quot;&quot;) String scope,
+            @RequestParam(&quot;state&quot;) String state) {
+<span class="fc" id="L45">        RegisteredClient client = clients.findByClientId(clientId);</span>
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">        if (client == null) {</span>
+<span class="nc" id="L47">            return &quot;redirect:/error&quot;;</span>
+        }
+<span class="fc" id="L49">        OAuth2AuthorizationConsent previous = consents.findById(client.getId(), principal.getName());</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">        Set&lt;String&gt; granted = previous == null ? Set.of() : previous.getScopes();</span>
+<span class="fc" id="L51">        List&lt;ScopeView&gt; scopes = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        for (String s : Scopes.DESCRIPTIONS.keySet()) {</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">            if (List.of(scope.split(&quot; &quot;)).contains(s)) {</span>
+<span class="fc" id="L54">                scopes.add(new ScopeView(s, Scopes.describe(s), granted.contains(s)));</span>
+            }
+<span class="fc" id="L56">        }</span>
+<span class="fc" id="L57">        Set&lt;String&gt; hosts = new LinkedHashSet&lt;&gt;();</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">        boolean loopbackOnly = !client.getRedirectUris().isEmpty();</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        for (String uri : client.getRedirectUris()) {</span>
+<span class="fc" id="L60">            String host = host(uri);</span>
+<span class="fc" id="L61">            hosts.add(host);</span>
+<span class="fc" id="L62">            loopbackOnly &amp;= List.of(&quot;localhost&quot;, &quot;127.0.0.1&quot;, &quot;[::1]&quot;).contains(host);</span>
+<span class="fc" id="L63">        }</span>
+<span class="fc" id="L64">        model.addAttribute(&quot;clientId&quot;, clientId);</span>
+<span class="fc" id="L65">        model.addAttribute(&quot;clientName&quot;, client.getClientName());</span>
+<span class="fc" id="L66">        model.addAttribute(&quot;metadataDocument&quot;, ClientMetadataDocuments.isMetadataUrl(clientId));</span>
+<span class="fc" id="L67">        model.addAttribute(&quot;redirectHosts&quot;, hosts);</span>
+<span class="fc" id="L68">        model.addAttribute(&quot;loopbackOnly&quot;, loopbackOnly);</span>
+<span class="fc" id="L69">        model.addAttribute(&quot;scopes&quot;, scopes);</span>
+<span class="fc" id="L70">        model.addAttribute(&quot;state&quot;, state);</span>
+<span class="fc" id="L71">        model.addAttribute(</span>
+<span class="fc" id="L72">                &quot;persona&quot;, DemoPersonas.byUsername(principal.getName()).orElse(null));</span>
+<span class="fc" id="L73">        model.addAttribute(&quot;username&quot;, principal.getName());</span>
+<span class="fc" id="L74">        return &quot;consent&quot;;</span>
+    }
+
+    static String host(String uri) {
+        try {
+<span class="fc" id="L79">            URI parsed = new URI(uri);</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">            return parsed.getHost() != null ? parsed.getHost() : parsed.getScheme() + &quot;:&quot;;</span>
+<span class="nc" id="L81">        } catch (java.net.URISyntaxException e) {</span>
+<span class="nc" id="L82">            return &quot;(invalid)&quot;;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

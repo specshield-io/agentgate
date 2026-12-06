@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TicketPolicy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.domain</a> &gt; <span class="el_source">TicketPolicy.java</span></div><h1>TicketPolicy.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.domain;
+
+/**
+ * Who may do what. Pure functions over the actor and the target; the same rules apply to REST and MCP.
+ *
+ * &lt;p&gt;Every rule first requires the actor's tenant to equal the target's tenant. Agents get the rights of the user they
+ * act for, except where a rule says HUMAN: agents never decide approvals and never cancel.
+ */
+public final class TicketPolicy {
+
+    private TicketPolicy() {}
+
+    /** Requesters see only tickets they raised; staff and supervisors see every ticket of their tenant. */
+    public static boolean canView(Actor actor, Ticket ticket) {
+<span class="fc bfc" id="L15" title="All 2 branches covered.">        if (!sameTenant(actor, ticket)) {</span>
+<span class="fc" id="L16">            return false;</span>
+        }
+<span class="fc bfc" id="L18" title="All 4 branches covered.">        return actor.role().worksTickets() || ticket.requesterId().equals(actor.userId());</span>
+    }
+
+    /** Anyone may raise a ticket in their own tenant. */
+    public static boolean canCreate(Actor actor, java.util.UUID tenantId) {
+<span class="fc" id="L23">        return actor.tenantId().equals(tenantId);</span>
+    }
+
+    public static boolean canAssign(Actor actor, Ticket ticket) {
+<span class="fc bfc" id="L27" title="All 4 branches covered.">        return sameTenant(actor, ticket) &amp;&amp; actor.role().worksTickets();</span>
+    }
+
+    public static boolean canStart(Actor actor, Ticket ticket) {
+<span class="fc bfc" id="L31" title="All 4 branches covered.">        return sameTenant(actor, ticket) &amp;&amp; actor.role().worksTickets();</span>
+    }
+
+    public static boolean canRequestCompletion(Actor actor, Ticket ticket) {
+<span class="fc bfc" id="L35" title="All 4 branches covered.">        return sameTenant(actor, ticket) &amp;&amp; actor.role().worksTickets();</span>
+    }
+
+    /** The requester of the ticket or a supervisor, and only a human: an agent can never cancel. */
+    public static boolean canCancel(Actor actor, Ticket ticket) {
+<span class="fc bfc" id="L40" title="All 4 branches covered.">        if (!sameTenant(actor, ticket) || !actor.isHuman()) {</span>
+<span class="fc" id="L41">            return false;</span>
+        }
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        return actor.role() == Role.SUPERVISOR</span>
+<span class="fc bfc" id="L44" title="All 4 branches covered.">                || (actor.role() == Role.REQUESTER &amp;&amp; ticket.requesterId().equals(actor.userId()));</span>
+    }
+
+    /** Whoever may see the ticket may comment on it, people and agents alike. */
+    public static boolean canComment(Actor actor, Ticket ticket) {
+<span class="fc" id="L49">        return canView(actor, ticket);</span>
+    }
+
+    /** Bulk export of the tenant's tickets: staff and supervisors. */
+    public static boolean canExport(Actor actor) {
+<span class="fc" id="L54">        return actor.role().worksTickets();</span>
+    }
+
+    /** The tenant's technicians (names, skills, regions): the people who assign work, and agents acting for them. */
+    public static boolean canSeeTechnicians(Actor actor) {
+<span class="fc" id="L59">        return actor.role().worksTickets();</span>
+    }
+
+    /**
+     * The names and roles of the people of the tenant, to show who did what: staff and supervisors (and agents acting
+     * for them). Requesters do not need the list: a ticket's history shows people and agents without user ids.
+     */
+    public static boolean canSeeColleagues(Actor actor) {
+<span class="fc" id="L67">        return actor.role().worksTickets();</span>
+    }
+
+    /** The audit trail of the tenant and its log of agent tool calls: supervisors. */
+    public static boolean canReadAudit(Actor actor) {
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        return actor.role() == Role.SUPERVISOR;</span>
+    }
+
+    /** The approval queue: the people who can act on it, human supervisors. */
+    public static boolean canListApprovals(Actor actor) {
+<span class="fc bfc" id="L77" title="All 4 branches covered.">        return actor.isHuman() &amp;&amp; actor.role() == Role.SUPERVISOR;</span>
+    }
+
+    /** Only a HUMAN SUPERVISOR of the approval's tenant. An agent is refused whatever its role or scopes. */
+    public static boolean canDecideApproval(Actor actor, Approval approval) {
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        return actor.type().mayDecideApprovals()</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">                &amp;&amp; actor.role() == Role.SUPERVISOR</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                &amp;&amp; actor.tenantId().equals(approval.tenantId());</span>
+    }
+
+    /** Whether AI agents may act for this tenant (the kill switch): read by supervisors. */
+    public static boolean canReadAgentAccess(Actor actor) {
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        return actor.role() == Role.SUPERVISOR;</span>
+    }
+
+    /** Switching agent access on or off: a HUMAN SUPERVISOR only. An agent can never change what agents may do. */
+    public static boolean canChangeAgentAccess(Actor actor) {
+<span class="fc bfc" id="L94" title="All 4 branches covered.">        return actor.isHuman() &amp;&amp; actor.role() == Role.SUPERVISOR;</span>
+    }
+
+    private static boolean sameTenant(Actor actor, Ticket ticket) {
+<span class="fc" id="L98">        return actor.tenantId().equals(ticket.tenantId());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

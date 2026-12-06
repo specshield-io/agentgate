@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApprovalEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.persistence</a> &gt; <span class="el_source">ApprovalEntity.java</span></div><h1>ApprovalEntity.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.persistence;
+
+import com.specshield.agentgate.domain.ActorRef;
+import com.specshield.agentgate.domain.ActorType;
+import com.specshield.agentgate.domain.Approval;
+import com.specshield.agentgate.domain.ApprovalDecision;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(name = &quot;approvals&quot;)
+class ApprovalEntity {
+
+    @Id
+    private UUID id;
+
+    @Column(name = &quot;tenant_id&quot;)
+    private UUID tenantId;
+
+    @Column(name = &quot;ticket_id&quot;)
+    private UUID ticketId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;requested_by_type&quot;)
+    private ActorType requestedByType;
+
+    @Column(name = &quot;requested_by_user_id&quot;)
+    private UUID requestedByUserId;
+
+    @Column(name = &quot;requested_by_client_id&quot;)
+    private String requestedByClientId;
+
+    @Column(name = &quot;requested_at&quot;)
+    private Instant requestedAt;
+
+    private String note;
+
+    @Enumerated(EnumType.STRING)
+    private ApprovalDecision decision;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;decided_by_type&quot;)
+    private ActorType decidedByType;
+
+    @Column(name = &quot;decided_by_user_id&quot;)
+    private UUID decidedByUserId;
+
+    @Column(name = &quot;decided_by_client_id&quot;)
+    private String decidedByClientId;
+
+    @Column(name = &quot;decided_at&quot;)
+    private Instant decidedAt;
+
+    private String reason;
+
+    @Version
+    private Long version;
+
+<span class="fc" id="L66">    protected ApprovalEntity() {}</span>
+
+<span class="fc" id="L68">    ApprovalEntity(Approval approval) {</span>
+<span class="fc" id="L69">        this.id = approval.id();</span>
+<span class="fc" id="L70">        this.tenantId = approval.tenantId();</span>
+<span class="fc" id="L71">        this.ticketId = approval.ticketId();</span>
+<span class="fc" id="L72">        this.requestedByType = approval.requestedBy().type();</span>
+<span class="fc" id="L73">        this.requestedByUserId = approval.requestedBy().userId();</span>
+<span class="fc" id="L74">        this.requestedByClientId = approval.requestedBy().clientId();</span>
+<span class="fc" id="L75">        this.requestedAt = approval.requestedAt();</span>
+<span class="fc" id="L76">        this.note = approval.note();</span>
+<span class="fc" id="L77">        update(approval);</span>
+<span class="fc" id="L78">    }</span>
+
+    /** Copies the decision. The request itself never changes. */
+    void update(Approval approval) {
+<span class="fc" id="L82">        this.decision = approval.decision();</span>
+<span class="fc" id="L83">        ActorRef decider = approval.decidedBy();</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        this.decidedByType = decider == null ? null : decider.type();</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        this.decidedByUserId = decider == null ? null : decider.userId();</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        this.decidedByClientId = decider == null ? null : decider.clientId();</span>
+<span class="fc" id="L87">        this.decidedAt = approval.decidedAt();</span>
+<span class="fc" id="L88">        this.reason = approval.reason();</span>
+<span class="fc" id="L89">    }</span>
+
+    long version() {
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">        return version == null ? 0 : version;</span>
+    }
+
+    Approval toDomain() {
+<span class="fc" id="L96">        return new Approval(</span>
+                id,
+                tenantId,
+                ticketId,
+<span class="fc" id="L100">                ActorColumns.of(requestedByType, requestedByUserId, requestedByClientId),</span>
+                requestedAt,
+                note,
+                decision,
+<span class="fc" id="L104">                ActorColumns.of(decidedByType, decidedByUserId, decidedByClientId),</span>
+                decidedAt,
+                reason,
+<span class="fc" id="L107">                version());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

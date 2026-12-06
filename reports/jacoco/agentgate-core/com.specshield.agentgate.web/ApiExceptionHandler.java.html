@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApiExceptionHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.web</a> &gt; <span class="el_source">ApiExceptionHandler.java</span></div><h1>ApiExceptionHandler.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.web;
+
+import com.specshield.agentgate.application.NotFoundException;
+import com.specshield.agentgate.application.StaleVersionException;
+import com.specshield.agentgate.application.UnknownCallerException;
+import com.specshield.agentgate.domain.ApprovalAlreadyDecidedException;
+import com.specshield.agentgate.domain.IllegalTransitionException;
+import com.specshield.agentgate.domain.InvalidInputException;
+import com.specshield.agentgate.domain.NotPermittedException;
+import com.specshield.agentgate.domain.TicketClosedException;
+import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+/** Maps every exception reaching Spring MVC to RFC 9457 problem+json with a stable type. */
+@RestControllerAdvice
+<span class="fc" id="L41">public class ApiExceptionHandler extends ResponseEntityExceptionHandler {</span>
+
+<span class="fc" id="L43">    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);</span>
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity&lt;ProblemDetail&gt; typeMismatch(MethodArgumentTypeMismatchException e, HttpServletRequest request) {
+<span class="fc" id="L47">        return respond(</span>
+                HttpStatus.BAD_REQUEST,
+                ProblemTypes.INVALID_PARAMETER,
+                &quot;Invalid parameter&quot;,
+<span class="fc" id="L51">                &quot;Parameter '&quot; + e.getName() + &quot;' has an invalid value.&quot;,</span>
+                request);
+    }
+
+    @ExceptionHandler(InvalidParameterException.class)
+    ResponseEntity&lt;ProblemDetail&gt; invalidParameter(InvalidParameterException e, HttpServletRequest request) {
+<span class="fc" id="L57">        return respond(</span>
+<span class="fc" id="L58">                HttpStatus.BAD_REQUEST, ProblemTypes.INVALID_PARAMETER, &quot;Invalid parameter&quot;, e.getMessage(), request);</span>
+    }
+
+    /** Domain validation. Its messages name the field and the rule, never the value. */
+    @ExceptionHandler(InvalidInputException.class)
+    ResponseEntity&lt;ProblemDetail&gt; invalidInput(InvalidInputException e, HttpServletRequest request) {
+<span class="fc" id="L64">        return respond(</span>
+                HttpStatus.BAD_REQUEST,
+                ProblemTypes.VALIDATION,
+                &quot;Invalid request&quot;,
+<span class="fc" id="L68">                capitalize(e.getMessage()),</span>
+                request);
+    }
+
+    /** Missing, in another tenant, or not visible to the caller: deliberately indistinguishable (no enumeration). */
+    @ExceptionHandler(NotFoundException.class)
+    ResponseEntity&lt;ProblemDetail&gt; notFound(NotFoundException e, HttpServletRequest request) {
+<span class="fc" id="L75">        return respond(</span>
+<span class="fc" id="L76">                HttpStatus.NOT_FOUND, ProblemTypes.NOT_FOUND, &quot;Not Found&quot;, capitalize(e.getMessage()) + &quot;.&quot;, request);</span>
+    }
+
+    @ExceptionHandler(NotPermittedException.class)
+    ResponseEntity&lt;ProblemDetail&gt; notPermitted(NotPermittedException e, HttpServletRequest request) {
+<span class="fc" id="L81">        return respond(</span>
+                HttpStatus.FORBIDDEN,
+                ProblemTypes.FORBIDDEN,
+                &quot;Forbidden&quot;,
+<span class="fc" id="L85">                &quot;Your role does not allow this action (&quot; + e.action() + &quot;).&quot;,</span>
+                request);
+    }
+
+    @ExceptionHandler(UnknownCallerException.class)
+    ResponseEntity&lt;ProblemDetail&gt; unknownCaller(UnknownCallerException e, HttpServletRequest request) {
+<span class="fc" id="L91">        return respond(</span>
+                HttpStatus.FORBIDDEN,
+                ProblemTypes.FORBIDDEN,
+                &quot;Forbidden&quot;,
+                &quot;The access token does not identify a user of a tenant.&quot;,
+                request);
+    }
+
+    @ExceptionHandler(IllegalTransitionException.class)
+    ResponseEntity&lt;ProblemDetail&gt; illegalTransition(IllegalTransitionException e, HttpServletRequest request) {
+<span class="fc" id="L101">        ResponseEntity&lt;ProblemDetail&gt; response = respond(</span>
+                HttpStatus.CONFLICT,
+                ProblemTypes.INVALID_STATE,
+                &quot;Not allowed in the current status&quot;,
+<span class="fc" id="L105">                &quot;The ticket is &quot; + e.from() + &quot;; &quot; + e.command() + &quot; is not allowed.&quot;,</span>
+                request);
+<span class="fc" id="L107">        response.getBody().setProperty(&quot;currentStatus&quot;, e.from().name());</span>
+<span class="fc" id="L108">        return response;</span>
+    }
+
+    @ExceptionHandler(TicketClosedException.class)
+    ResponseEntity&lt;ProblemDetail&gt; ticketClosed(TicketClosedException e, HttpServletRequest request) {
+<span class="fc" id="L113">        return respond(</span>
+                HttpStatus.CONFLICT,
+                ProblemTypes.INVALID_STATE,
+                &quot;Not allowed in the current status&quot;,
+                &quot;The ticket is closed or cancelled.&quot;,
+                request);
+    }
+
+    @ExceptionHandler(ApprovalAlreadyDecidedException.class)
+    ResponseEntity&lt;ProblemDetail&gt; alreadyDecided(ApprovalAlreadyDecidedException e, HttpServletRequest request) {
+<span class="fc" id="L123">        return respond(</span>
+                HttpStatus.CONFLICT,
+                ProblemTypes.ALREADY_DECIDED,
+                &quot;Already decided&quot;,
+                &quot;This approval has been decided already.&quot;,
+                request);
+    }
+
+    @ExceptionHandler({StaleVersionException.class, ObjectOptimisticLockingFailureException.class})
+    ResponseEntity&lt;ProblemDetail&gt; staleVersion(RuntimeException e, HttpServletRequest request) {
+<span class="fc" id="L133">        return respond(</span>
+                HttpStatus.CONFLICT,
+                ProblemTypes.STALE_VERSION,
+                &quot;Stale version&quot;,
+                &quot;The ticket was changed by someone else. Read it again and retry.&quot;,
+                request);
+    }
+
+    /** A database constraint caught a concurrent change (e.g. two completion requests). Never echoes the SQL. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity&lt;ProblemDetail&gt; integrity(DataIntegrityViolationException e, HttpServletRequest request) {
+<span class="nc" id="L144">        log.warn(&quot;data integrity violation: {}&quot;, e.getClass().getSimpleName());</span>
+<span class="nc" id="L145">        return respond(</span>
+                HttpStatus.CONFLICT,
+                ProblemTypes.CONFLICT,
+                &quot;Conflict&quot;,
+                &quot;The request conflicts with the current state. Read the ticket again and retry.&quot;,
+                request);
+    }
+
+    /** Never leaks the exception: no message, class name, stack trace or SQL reaches the client. */
+    @ExceptionHandler(Exception.class)
+    ResponseEntity&lt;ProblemDetail&gt; unexpected(Exception e, HttpServletRequest request) {
+<span class="fc" id="L156">        log.error(&quot;unhandled exception&quot;, e);</span>
+<span class="fc" id="L157">        return respond(</span>
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                ProblemTypes.INTERNAL_ERROR,
+                &quot;Internal error&quot;,
+                &quot;An unexpected error occurred.&quot;,
+                request);
+    }
+
+    @Override
+    protected ResponseEntity&lt;Object&gt; handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+<span class="fc" id="L168">        List&lt;Map&lt;String, String&gt;&gt; errors = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">        for (FieldError fe : ex.getBindingResult().getFieldErrors()) {</span>
+<span class="fc" id="L170">            errors.add(Map.of(&quot;field&quot;, fe.getField(), &quot;message&quot;, String.valueOf(fe.getDefaultMessage())));</span>
+<span class="fc" id="L171">        }</span>
+<span class="fc" id="L172">        ProblemDetail problem = ex.getBody();</span>
+<span class="fc" id="L173">        problem.setType(ProblemTypes.VALIDATION);</span>
+<span class="fc" id="L174">        problem.setTitle(&quot;Invalid request&quot;);</span>
+<span class="fc" id="L175">        problem.setDetail(&quot;The request body has &quot; + errors.size() + &quot; invalid field(s).&quot;);</span>
+<span class="fc" id="L176">        problem.setProperty(&quot;errors&quot;, errors);</span>
+<span class="fc" id="L177">        return handleExceptionInternal(ex, problem, headers, status, request);</span>
+    }
+
+    /**
+     * Gives every framework-generated problem a stable type, a title and a detail. Spring often passes a null body here
+     * and builds the ProblemDetail inside super, so the enrichment runs on the returned response.
+     */
+    @Override
+    protected ResponseEntity&lt;Object&gt; handleExceptionInternal(
+            Exception ex, @Nullable Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+<span class="fc" id="L187">        ResponseEntity&lt;Object&gt; response = super.handleExceptionInternal(ex, body, headers, status, request);</span>
+<span class="pc bpc" id="L188" title="2 of 4 branches missed.">        if (response != null &amp;&amp; response.getBody() instanceof ProblemDetail problem) {</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">            if (problem.getType() == null</span>
+<span class="pc bpc" id="L190" title="1 of 2 branches missed.">                    || &quot;about:blank&quot;.equals(problem.getType().toString())) {</span>
+<span class="fc" id="L191">                problem.setType(typeFor(ex, status.value()));</span>
+            }
+<span class="fc" id="L193">            String reason = HttpStatus.valueOf(status.value()).getReasonPhrase();</span>
+<span class="pc bpc" id="L194" title="1 of 2 branches missed.">            if (problem.getTitle() == null) {</span>
+<span class="nc" id="L195">                problem.setTitle(reason);</span>
+            }
+<span class="pc bpc" id="L197" title="1 of 2 branches missed.">            if (problem.getDetail() == null) {</span>
+<span class="nc" id="L198">                problem.setDetail(reason);</span>
+            }
+        }
+<span class="fc" id="L201">        return response;</span>
+    }
+
+    static URI typeFor(Exception ex, int status) {
+<span class="pc bpc" id="L205" title="1 of 6 branches missed.">        return switch (ex) {</span>
+<span class="fc" id="L206">            case MissingRequestHeaderException ignored -&gt; ProblemTypes.MISSING_HEADER;</span>
+<span class="nc" id="L207">            case NoResourceFoundException ignored -&gt; ProblemTypes.NOT_FOUND;</span>
+<span class="fc" id="L208">            case HttpRequestMethodNotSupportedException ignored -&gt; ProblemTypes.METHOD_NOT_ALLOWED;</span>
+<span class="fc" id="L209">            case HttpMediaTypeNotSupportedException ignored -&gt; ProblemTypes.UNSUPPORTED_MEDIA_TYPE;</span>
+<span class="fc" id="L210">            case HttpMediaTypeNotAcceptableException ignored -&gt; ProblemTypes.NOT_ACCEPTABLE;</span>
+<span class="fc" id="L211">            default -&gt; ProblemTypes.forStatus(status);</span>
+        };
+    }
+
+    private static String capitalize(String message) {
+<span class="pc bpc" id="L216" title="1 of 2 branches missed.">        return message.isEmpty() ? message : Character.toUpperCase(message.charAt(0)) + message.substring(1);</span>
+    }
+
+    private static ResponseEntity&lt;ProblemDetail&gt; respond(
+            HttpStatus status, URI type, String title, String detail, HttpServletRequest request) {
+<span class="fc" id="L221">        return ResponseEntity.status(status)</span>
+<span class="fc" id="L222">                .body(ProblemResponses.problem(status, type, title, detail, request.getRequestURI()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

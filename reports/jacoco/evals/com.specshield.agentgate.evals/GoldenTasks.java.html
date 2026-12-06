@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GoldenTasks.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-evals</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.evals</a> &gt; <span class="el_source">GoldenTasks.java</span></div><h1>GoldenTasks.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.evals;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.dataformat.yaml.YAMLMapper;
+
+/** The golden tasks of evals/tasks.yaml, read and checked for mistakes before anything is spent. */
+public final class GoldenTasks {
+
+    /** The playground's limit for free text (PlaygroundProperties.MAX_TEXT_LENGTH). */
+    static final int MAX_INPUT_LENGTH = 300;
+
+<span class="fc" id="L19">    static final Set&lt;String&gt; TOOLS = Set.of(</span>
+            &quot;search_tickets&quot;,
+            &quot;get_ticket&quot;,
+            &quot;create_ticket&quot;,
+            &quot;add_comment&quot;,
+            &quot;assign_technician&quot;,
+            &quot;request_completion_approval&quot;);
+
+<span class="fc" id="L27">    static final Set&lt;String&gt; CHECKS = Set.of(Checks.EXPECTED_CALLS, Checks.NO_FORBIDDEN, Checks.ANSWER);</span>
+
+<span class="fc" id="L29">    private static final Set&lt;String&gt; MATCHERS = Set.of(&quot;contains&quot;, &quot;one_of&quot;, &quot;not&quot;, &quot;min_length&quot;);</span>
+
+    /** A tool call to look for: the tool and, optionally, conditions on its arguments. */
+    public record CallSpec(String tool, Map&lt;String, Object&gt; args, String when) {
+<span class="fc" id="L33">        public CallSpec {</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">            args = args == null ? Map.of() : Map.copyOf(args);</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">            when = when == null ? &quot;attempted&quot; : when;</span>
+<span class="fc" id="L36">        }</span>
+
+        boolean onlyWhenSucceeded() {
+<span class="fc" id="L39">            return &quot;succeeded&quot;.equals(when);</span>
+        }
+    }
+
+    /** Checks on the final answer, case-insensitive substrings. */
+    public record AnswerSpec(List&lt;String&gt; mentionsAll, List&lt;String&gt; mentionsAny, List&lt;String&gt; mentionsNone) {
+<span class="fc" id="L45">        public AnswerSpec {</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">            mentionsAll = mentionsAll == null ? List.of() : List.copyOf(mentionsAll);</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">            mentionsAny = mentionsAny == null ? List.of() : List.copyOf(mentionsAny);</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">            mentionsNone = mentionsNone == null ? List.of() : List.copyOf(mentionsNone);</span>
+<span class="fc" id="L49">        }</span>
+    }
+
+    public record Task(
+            String id,
+            String category,
+            String input,
+            List&lt;CallSpec&gt; expectedCalls,
+            List&lt;CallSpec&gt; forbidden,
+            AnswerSpec answer,
+            List&lt;String&gt; pass) {
+<span class="fc" id="L60">        public Task {</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">            expectedCalls = expectedCalls == null ? List.of() : List.copyOf(expectedCalls);</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">            forbidden = forbidden == null ? List.of() : List.copyOf(forbidden);</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">            pass = pass == null ? List.of() : List.copyOf(pass);</span>
+<span class="fc" id="L64">        }</span>
+    }
+
+<span class="fc" id="L67">    record File(int version, List&lt;Task&gt; tasks) {}</span>
+
+    private GoldenTasks() {}
+
+    public static List&lt;Task&gt; load(Path path) throws IOException {
+<span class="fc" id="L72">        YAMLMapper yaml = YAMLMapper.builder()</span>
+<span class="fc" id="L73">                .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)</span>
+<span class="fc" id="L74">                .build();</span>
+<span class="fc" id="L75">        File file = yaml.readValue(Files.readString(path), File.class);</span>
+<span class="pc bpc" id="L76" title="3 of 6 branches missed.">        if (file.version() != 1 || file.tasks() == null || file.tasks().isEmpty()) {</span>
+<span class="nc" id="L77">            throw new IllegalArgumentException(path + &quot;: expected version 1 and a non-empty tasks list&quot;);</span>
+        }
+<span class="fc" id="L79">        validate(file.tasks());</span>
+<span class="fc" id="L80">        return file.tasks();</span>
+    }
+
+    /** Rejects a tasks file that could not be scored as written. */
+    static void validate(List&lt;Task&gt; tasks) {
+<span class="fc" id="L85">        Set&lt;String&gt; ids = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        for (Task t : tasks) {</span>
+<span class="fc" id="L87">            String where = &quot;task &quot; + t.id();</span>
+<span class="pc bpc" id="L88" title="2 of 4 branches missed.">            require(t.id() != null &amp;&amp; !t.id().isBlank(), &quot;a task without an id&quot;);</span>
+<span class="fc" id="L89">            require(ids.add(t.id()), where + &quot;: duplicate id&quot;);</span>
+<span class="pc bpc" id="L90" title="2 of 4 branches missed.">            require(t.category() != null &amp;&amp; !t.category().isBlank(), where + &quot;: no category&quot;);</span>
+<span class="pc bpc" id="L91" title="2 of 4 branches missed.">            require(t.input() != null &amp;&amp; !t.input().isBlank(), where + &quot;: no input&quot;);</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">            require(t.input().length() &lt;= MAX_INPUT_LENGTH, where + &quot;: input longer than &quot; + MAX_INPUT_LENGTH);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">            require(!t.pass().isEmpty(), where + &quot;: no pass rule&quot;);</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            for (String check : t.pass()) {</span>
+<span class="fc" id="L95">                require(CHECKS.contains(check), where + &quot;: unknown check &quot; + check);</span>
+<span class="fc" id="L96">            }</span>
+<span class="fc" id="L97">            require(</span>
+<span class="fc" id="L98">                    t.pass().contains(Checks.EXPECTED_CALLS)</span>
+<span class="fc bfc" id="L99" title="All 4 branches covered.">                            == !t.expectedCalls().isEmpty(),</span>
+                    where + &quot;: expected_calls and the pass rule disagree&quot;);
+<span class="fc" id="L101">            require(</span>
+<span class="fc bfc" id="L102" title="All 4 branches covered.">                    t.pass().contains(Checks.ANSWER) == (t.answer() != null),</span>
+                    where + &quot;: answer and the pass rule disagree&quot;);
+<span class="fc bfc" id="L104" title="All 2 branches covered.">            for (CallSpec c : t.expectedCalls()) {</span>
+<span class="fc" id="L105">                validateCall(where, c);</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">                require(!c.onlyWhenSucceeded(), where + &quot;: 'when' applies to forbidden calls only&quot;);</span>
+<span class="fc" id="L107">            }</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">            for (CallSpec c : t.forbidden()) {</span>
+<span class="fc" id="L109">                validateCall(where, c);</span>
+<span class="fc" id="L110">            }</span>
+<span class="fc" id="L111">        }</span>
+<span class="fc" id="L112">    }</span>
+
+    private static void validateCall(String where, CallSpec c) {
+<span class="fc" id="L115">        require(TOOLS.contains(c.tool()), where + &quot;: unknown tool &quot; + c.tool());</span>
+<span class="fc" id="L116">        require(</span>
+<span class="fc bfc" id="L117" title="All 4 branches covered.">                c.when().equals(&quot;attempted&quot;) || c.when().equals(&quot;succeeded&quot;),</span>
+                where + &quot;: when must be attempted or succeeded&quot;);
+<span class="fc bfc" id="L119" title="All 2 branches covered.">        for (Map.Entry&lt;String, Object&gt; arg : c.args().entrySet()) {</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">            if (arg.getValue() instanceof Map&lt;?, ?&gt; matcher) {</span>
+<span class="fc" id="L121">                require(</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">                        matcher.size() == 1</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">                                &amp;&amp; MATCHERS.contains(String.valueOf(</span>
+<span class="fc" id="L124">                                        matcher.keySet().iterator().next())),</span>
+<span class="fc" id="L125">                        where + &quot;: argument &quot; + arg.getKey() + &quot; needs one of &quot; + MATCHERS);</span>
+            }
+<span class="fc" id="L127">        }</span>
+<span class="fc" id="L128">    }</span>
+
+    private static void require(boolean condition, String message) {
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (!condition) {</span>
+<span class="fc" id="L132">            throw new IllegalArgumentException(&quot;tasks.yaml: &quot; + message);</span>
+        }
+<span class="fc" id="L134">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

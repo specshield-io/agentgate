@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DemoUsersConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.users</a> &gt; <span class="el_source">DemoUsersConfig.java</span></div><h1>DemoUsersConfig.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.users;
+
+import com.specshield.agentgate.auth.config.AuthProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+
+/** The demo personas as users, with bcrypt password hashes. The plain password is only shown on the login page. */
+@Configuration(proxyBeanMethods = false)
+<span class="fc" id="L15">public class DemoUsersConfig {</span>
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+<span class="fc" id="L19">        return PasswordEncoderFactories.createDelegatingPasswordEncoder();</span>
+    }
+
+    @Bean
+    UserDetailsService userDetailsService(AuthProperties properties) {
+<span class="fc" id="L24">        BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder();</span>
+<span class="fc" id="L25">        String hash = &quot;{bcrypt}&quot; + bcrypt.encode(properties.demoPassword());</span>
+<span class="fc" id="L26">        InMemoryUserDetailsManager users = new InMemoryUserDetailsManager();</span>
+<span class="fc" id="L27">        DemoPersonas.ALL.forEach(p -&gt; users.createUser(</span>
+<span class="fc" id="L28">                User.withUsername(p.username()).password(hash).roles(p.role()).build()));</span>
+<span class="fc" id="L29">        return users;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ArgumentValidator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-mcp</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.mcp</a> &gt; <span class="el_source">ArgumentValidator.java</span></div><h1>ArgumentValidator.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.mcp;
+
+import com.networknt.schema.Error;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Validates tool arguments against the tool's own input schema (JSON Schema 2020-12), so the schema an agent sees in
+ * {@code tools/list} is exactly what is enforced. Messages name the field, e.g. {@code $: required property 'title' not
+ * found}; they never echo argument values.
+ */
+final class ArgumentValidator {
+
+    private static final int MAX_MESSAGES = 5;
+
+    private final Schema schema;
+    private final JsonMapper json;
+
+<span class="fc" id="L25">    ArgumentValidator(Map&lt;String, Object&gt; inputSchema, JsonMapper json) {</span>
+<span class="fc" id="L26">        this.json = json;</span>
+<span class="fc" id="L27">        this.schema = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)</span>
+<span class="fc" id="L28">                .getSchema(json.valueToTree(inputSchema));</span>
+<span class="fc" id="L29">    }</span>
+
+    /** Throws {@link ToolError.Kind#VALIDATION} listing up to five problems. */
+    void validate(Map&lt;String, Object&gt; arguments) {
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        JsonNode node = json.valueToTree(arguments == null ? Map.of() : arguments);</span>
+<span class="fc" id="L34">        List&lt;Error&gt; errors = schema.validate(node);</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (!errors.isEmpty()) {</span>
+<span class="fc" id="L36">            String message = errors.stream()</span>
+<span class="fc" id="L37">                    .limit(MAX_MESSAGES)</span>
+<span class="fc" id="L38">                    .map(ArgumentValidator::describe)</span>
+<span class="fc" id="L39">                    .distinct()</span>
+<span class="fc" id="L40">                    .collect(Collectors.joining(&quot;; &quot;));</span>
+<span class="fc" id="L41">            throw new ToolError(ToolError.Kind.VALIDATION, &quot;Invalid arguments: &quot; + message);</span>
+        }
+<span class="fc" id="L43">    }</span>
+
+    /**
+     * The field, then the rule: {@code title: must be at most 120 characters long}. Problems with the object itself
+     * (a missing or unknown property) already name the property. Messages never echo argument values.
+     */
+    static String describe(Error error) {
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">        String location = error.getInstanceLocation() == null</span>
+<span class="nc" id="L51">                ? &quot;$&quot;</span>
+<span class="fc" id="L52">                : error.getInstanceLocation().toString();</span>
+<span class="pc bpc" id="L53" title="2 of 4 branches missed.">        String field = location.startsWith(&quot;$.&quot;) ? location.substring(2) : location.equals(&quot;$&quot;) ? &quot;&quot; : location;</span>
+<span class="fc" id="L54">        String message = error.getMessage();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        String text = field.isEmpty() ? message : field + &quot;: &quot; + message;</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        return text.length() &gt; 200 ? text.substring(0, 200) : text;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

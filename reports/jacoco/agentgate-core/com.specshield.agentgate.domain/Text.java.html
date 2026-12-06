@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Text.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.domain</a> &gt; <span class="el_source">Text.java</span></div><h1>Text.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.domain;
+
+import java.util.regex.Pattern;
+
+/** Validation for text fields. Messages name the field and the limit, never the (untrusted) value. */
+final class Text {
+
+    /** A link: a scheme URL or a bare www. address. Counted, never echoed. */
+<span class="fc" id="L9">    private static final Pattern LINK = Pattern.compile(&quot;(?i)(?:\\b[a-z][a-z0-9+.-]{1,15}://|\\bwww\\.)\\S+&quot;);</span>
+
+    private Text() {}
+
+    /** At most {@code max} links: text stuffed with links is a spam and phishing vector for agents and people alike. */
+    static String maxLinks(String value, String field, int max) {
+<span class="pc bpc" id="L15" title="1 of 4 branches missed.">        if (value != null &amp;&amp; LINK.matcher(value).results().count() &gt; max) {</span>
+<span class="fc" id="L16">            throw new InvalidInputException(field + &quot; must contain at most &quot; + max + &quot; links&quot;);</span>
+        }
+<span class="fc" id="L18">        return value;</span>
+    }
+
+    /** Strips surrounding whitespace and checks the length of what remains. */
+    static String required(String value, String field, int min, int max) {
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L24">            throw new InvalidInputException(field + &quot; is required&quot;);</span>
+        }
+<span class="fc" id="L26">        String stripped = value.strip();</span>
+<span class="fc bfc" id="L27" title="All 4 branches covered.">        if (stripped.length() &lt; min || stripped.length() &gt; max) {</span>
+<span class="fc" id="L28">            throw new InvalidInputException(field + &quot; must be &quot; + min + &quot; to &quot; + max + &quot; characters&quot;);</span>
+        }
+<span class="fc" id="L30">        return stripped;</span>
+    }
+
+    /** Like {@link #required} but blank is allowed (stored as empty). */
+    static String optional(String value, String field, int max) {
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L36">            return &quot;&quot;;</span>
+        }
+<span class="fc" id="L38">        String stripped = value.strip();</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        if (stripped.length() &gt; max) {</span>
+<span class="fc" id="L40">            throw new InvalidInputException(field + &quot; must be at most &quot; + max + &quot; characters&quot;);</span>
+        }
+<span class="fc" id="L42">        return stripped;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

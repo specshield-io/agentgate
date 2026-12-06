@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CorrelationIdFilter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.web</a> &gt; <span class="el_source">CorrelationIdFilter.java</span></div><h1>CorrelationIdFilter.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.web;
+
+import com.specshield.agentgate.application.CorrelationIds;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.slf4j.MDC;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * Gives every request a correlation id: the caller's {@value #HEADER} if it is a safe token, otherwise a new UUID. It
+ * is put in the log MDC, stored on audit events and echoed in the response. Runs first, before security.
+ */
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE + 10)
+<span class="fc" id="L23">public class CorrelationIdFilter extends OncePerRequestFilter {</span>
+
+    public static final String HEADER = &quot;X-Correlation-Id&quot;;
+<span class="fc" id="L26">    static final Pattern SAFE = Pattern.compile(&quot;[A-Za-z0-9._-]{1,64}&quot;);</span>
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+<span class="fc" id="L31">        String supplied = request.getHeader(HEADER);</span>
+<span class="fc bfc" id="L32" title="All 4 branches covered.">        String id = supplied != null &amp;&amp; SAFE.matcher(supplied).matches()</span>
+<span class="fc" id="L33">                ? supplied</span>
+<span class="fc" id="L34">                : UUID.randomUUID().toString();</span>
+<span class="fc" id="L35">        MDC.put(CorrelationIds.MDC_KEY, id);</span>
+<span class="fc" id="L36">        response.setHeader(HEADER, id);</span>
+        try {
+<span class="fc" id="L38">            chain.doFilter(request, response);</span>
+        } finally {
+<span class="fc" id="L40">            MDC.remove(CorrelationIds.MDC_KEY);</span>
+        }
+<span class="fc" id="L42">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

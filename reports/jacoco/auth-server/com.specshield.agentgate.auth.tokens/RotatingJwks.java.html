@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RotatingJwks.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.tokens</a> &gt; <span class="el_source">RotatingJwks.java</span></div><h1>RotatingJwks.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.tokens;
+
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.jwk.JWK;
+import com.nimbusds.jose.jwk.JWKSelector;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.KeyUse;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.proc.SecurityContext;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * RS256 signing keys that rotate. New tokens are signed with the newest key (its id goes in the {@code kid} header);
+ * the JWK set publishes the newest key and every key retired less than {@code retention} ago, so tokens signed just
+ * before a rotation keep validating (retention must exceed the access token lifetime plus resource-server JWK caching).
+ *
+ * &lt;p&gt;Known limitation (demo): keys live in memory. A restart creates a new key, so earlier access tokens stop
+ * validating once resource servers refresh the JWK set, and people sign in again.
+ */
+public class RotatingJwks implements JWKSource&lt;SecurityContext&gt; {
+
+<span class="fc" id="L32">    private static final Logger log = LoggerFactory.getLogger(RotatingJwks.class);</span>
+
+<span class="fc" id="L34">    private record Key(RSAKey jwk, Instant retiredAt) {}</span>
+
+    private final Clock clock;
+    private final Duration retention;
+<span class="fc" id="L38">    private final List&lt;Key&gt; keys = new ArrayList&lt;&gt;();</span>
+
+<span class="fc" id="L40">    public RotatingJwks(Clock clock, Duration retention) {</span>
+<span class="fc" id="L41">        this.clock = clock;</span>
+<span class="fc" id="L42">        this.retention = retention;</span>
+<span class="fc" id="L43">        rotate();</span>
+<span class="fc" id="L44">    }</span>
+
+    /** Creates a new signing key, retires the current one and drops keys retired longer than the retention ago. */
+    public synchronized void rotate() {
+<span class="fc" id="L48">        Instant now = clock.instant();</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (!keys.isEmpty()) {</span>
+<span class="fc" id="L50">            Key current = keys.getLast();</span>
+<span class="fc" id="L51">            keys.set(keys.size() - 1, new Key(current.jwk(), now));</span>
+        }
+<span class="fc" id="L53">        keys.removeIf(</span>
+<span class="pc bpc" id="L54" title="2 of 4 branches missed.">                k -&gt; k.retiredAt() != null &amp;&amp; !k.retiredAt().plus(retention).isAfter(now));</span>
+<span class="fc" id="L55">        keys.add(new Key(generate(now), null));</span>
+<span class="fc" id="L56">        log.info(&quot;signing key rotated; {} key(s) published&quot;, keys.size());</span>
+<span class="fc" id="L57">    }</span>
+
+    /** Removes expired retired keys without rotating (called with the rotation schedule). */
+    public synchronized void prune() {
+<span class="fc" id="L61">        Instant now = clock.instant();</span>
+<span class="fc" id="L62">        keys.removeIf(</span>
+<span class="fc bfc" id="L63" title="All 4 branches covered.">                k -&gt; k.retiredAt() != null &amp;&amp; !k.retiredAt().plus(retention).isAfter(now));</span>
+<span class="fc" id="L64">    }</span>
+
+    public synchronized String currentKeyId() {
+<span class="fc" id="L67">        return keys.getLast().jwk().getKeyID();</span>
+    }
+
+    public synchronized List&lt;String&gt; publishedKeyIds() {
+<span class="fc" id="L71">        return keys.stream().map(k -&gt; k.jwk().getKeyID()).toList();</span>
+    }
+
+    @Override
+    public synchronized List&lt;JWK&gt; get(JWKSelector selector, SecurityContext context) {
+<span class="fc" id="L76">        return selector.select(new JWKSet(keys.stream().map(k -&gt; (JWK) k.jwk()).toList()));</span>
+    }
+
+    private static RSAKey generate(Instant now) {
+        try {
+<span class="fc" id="L81">            return new RSAKeyGenerator(2048)</span>
+<span class="fc" id="L82">                    .keyID(now.getEpochSecond() + &quot;-&quot;</span>
+<span class="fc" id="L83">                            + UUID.randomUUID().toString().substring(0, 8))</span>
+<span class="fc" id="L84">                    .keyUse(KeyUse.SIGNATURE)</span>
+<span class="fc" id="L85">                    .algorithm(JWSAlgorithm.RS256)</span>
+<span class="fc" id="L86">                    .issueTime(java.util.Date.from(now))</span>
+<span class="fc" id="L87">                    .generate();</span>
+<span class="nc" id="L88">        } catch (JOSEException e) {</span>
+<span class="nc" id="L89">            throw new IllegalStateException(&quot;cannot generate an RSA key&quot;, e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

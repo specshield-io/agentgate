@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApprovalController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.web</a> &gt; <span class="el_source">ApprovalController.java</span></div><h1>ApprovalController.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.web;
+
+import com.specshield.agentgate.application.ApprovalService;
+import com.specshield.agentgate.domain.Actor;
+import com.specshield.agentgate.domain.ApprovalDecision;
+import com.specshield.agentgate.web.ApiDtos.ApprovalResponse;
+import com.specshield.agentgate.web.ApiDtos.RejectRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Completion approvals: human supervisors only. An agent token is refused (403) whatever its role or scopes; approving
+ * is the only way a ticket closes.
+ */
+@RestController
+@RequestMapping(path = &quot;/api/v1/approvals&quot;, produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = &quot;Approvals&quot;)
+@SecurityRequirement(name = &quot;bearer&quot;)
+class ApprovalController {
+
+    private final ApprovalService approvals;
+
+<span class="fc" id="L35">    ApprovalController(ApprovalService approvals) {</span>
+<span class="fc" id="L36">        this.approvals = approvals;</span>
+<span class="fc" id="L37">    }</span>
+
+    @GetMapping
+    @Operation(summary = &quot;List approvals by decision (default PENDING), oldest request first&quot;)
+    List&lt;ApprovalResponse&gt; list(Actor actor, @RequestParam(defaultValue = &quot;PENDING&quot;) ApprovalDecision status) {
+<span class="fc" id="L42">        return approvals.list(actor, status).stream().map(ApprovalResponse::of).toList();</span>
+    }
+
+    @PostMapping(&quot;/{id}/approve&quot;)
+    @Operation(summary = &quot;Approve completion; the ticket closes&quot;)
+    ApprovalResponse approve(Actor actor, @PathVariable UUID id) {
+<span class="fc" id="L48">        return ApprovalResponse.of(approvals.approve(actor, id));</span>
+    }
+
+    @PostMapping(path = &quot;/{id}/reject&quot;, consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = &quot;Reject completion with a reason; the ticket goes back to IN_PROGRESS&quot;)
+    ApprovalResponse reject(Actor actor, @PathVariable UUID id, @Valid @RequestBody RejectRequest body) {
+<span class="fc" id="L54">        return ApprovalResponse.of(approvals.reject(actor, id, body.reason()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VisitorLimiter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-playground</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.playground</a> &gt; <span class="el_source">VisitorLimiter.java</span></div><h1>VisitorLimiter.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.playground;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import io.github.bucket4j.Bucket;
+import io.github.bucket4j.ConsumptionProbe;
+import io.github.bucket4j.TimeMeter;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.OptionalLong;
+import org.springframework.stereotype.Component;
+
+/**
+ * Runs per visitor, keyed by client IP: at most {@code runs-per-hour} in an hour and {@code runs-per-day} in a day. In
+ * memory, per instance, like the MCP limits (ADR 0006); the daily budget is the global wall.
+ */
+@Component
+class VisitorLimiter {
+
+    private final PlaygroundProperties.Limits limits;
+    private final TimeMeter time;
+<span class="fc" id="L23">    private final Cache&lt;String, Bucket&gt; buckets = Caffeine.newBuilder()</span>
+<span class="fc" id="L24">            .expireAfterAccess(Duration.ofHours(25))</span>
+<span class="fc" id="L25">            .maximumSize(100_000)</span>
+<span class="fc" id="L26">            .build();</span>
+
+<span class="fc" id="L28">    VisitorLimiter(PlaygroundProperties properties, Clock clock) {</span>
+<span class="fc" id="L29">        this.limits = properties.limits();</span>
+<span class="fc" id="L30">        this.time = new ClockTimeMeter(clock);</span>
+<span class="fc" id="L31">    }</span>
+
+    /** Takes one run; empty if allowed, otherwise the seconds until the next run is allowed. */
+    OptionalLong tryRun(String clientIp) {
+<span class="fc" id="L35">        ConsumptionProbe probe = buckets.get(clientIp, k -&gt; newBucket()).tryConsumeAndReturnRemaining(1);</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        if (probe.isConsumed()) {</span>
+<span class="fc" id="L37">            return OptionalLong.empty();</span>
+        }
+<span class="fc" id="L39">        return OptionalLong.of(</span>
+<span class="fc" id="L40">                Math.max(1, Duration.ofNanos(probe.getNanosToWaitForRefill()).toSeconds() + 1));</span>
+    }
+
+    private Bucket newBucket() {
+<span class="fc" id="L44">        return Bucket.builder()</span>
+<span class="fc" id="L45">                .addLimit(l -&gt;</span>
+<span class="fc" id="L46">                        l.capacity(limits.runsPerHour()).refillIntervally(limits.runsPerHour(), Duration.ofHours(1)))</span>
+<span class="fc" id="L47">                .addLimit(</span>
+<span class="fc" id="L48">                        l -&gt; l.capacity(limits.runsPerDay()).refillIntervally(limits.runsPerDay(), Duration.ofDays(1)))</span>
+<span class="fc" id="L49">                .withCustomTimePrecision(time)</span>
+<span class="fc" id="L50">                .build();</span>
+    }
+
+    /** Bucket4j time from the injected clock (AGENTS.md: no wall-clock reads in production code). */
+<span class="fc" id="L54">    private record ClockTimeMeter(Clock clock) implements TimeMeter {</span>
+        @Override
+        public long currentTimeNanos() {
+<span class="fc" id="L57">            Instant now = clock.instant();</span>
+<span class="fc" id="L58">            return now.getEpochSecond() * 1_000_000_000L + now.getNano();</span>
+        }
+
+        @Override
+        public boolean isWallClockBased() {
+<span class="nc" id="L63">            return true;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

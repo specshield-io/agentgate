@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AgentAccessService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.application</a> &gt; <span class="el_source">AgentAccessService.java</span></div><h1>AgentAccessService.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.application;
+
+import com.specshield.agentgate.domain.Actor;
+import com.specshield.agentgate.domain.NotPermittedException;
+import com.specshield.agentgate.domain.TicketPolicy;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The agent kill switch. Every MCP tool call asks {@link #enabled(UUID)}; the answer is cached for at most
+ * {@link #MAX_AGE} per tenant, so switching access off takes effect on every instance within a second (and at once on
+ * the instance that made the change). Only a HUMAN SUPERVISOR changes it; agent-facing code must never call
+ * {@link #change}.
+ */
+@Service
+public class AgentAccessService {
+
+<span class="fc" id="L26">    public static final Duration MAX_AGE = Duration.ofSeconds(1);</span>
+
+<span class="fc" id="L28">    private static final Logger log = LoggerFactory.getLogger(AgentAccessService.class);</span>
+
+    private final FeatureFlags flags;
+    private final Clock clock;
+<span class="fc" id="L32">    private final Map&lt;UUID, Cached&gt; cache = new ConcurrentHashMap&lt;&gt;();</span>
+
+<span class="fc" id="L34">    public AgentAccessService(FeatureFlags flags, Clock clock) {</span>
+<span class="fc" id="L35">        this.flags = flags;</span>
+<span class="fc" id="L36">        this.clock = clock;</span>
+<span class="fc" id="L37">    }</span>
+
+    /** Whether agents may act for the tenant now (cached for at most one second). */
+    public boolean enabled(UUID tenantId) {
+<span class="fc" id="L41">        Instant now = clock.instant();</span>
+<span class="fc" id="L42">        Cached cached = cache.get(tenantId);</span>
+<span class="fc bfc" id="L43" title="All 4 branches covered.">        if (cached != null &amp;&amp; now.isBefore(cached.fetchedAt().plus(MAX_AGE))) {</span>
+<span class="fc" id="L44">            return cached.enabled();</span>
+        }
+<span class="fc" id="L46">        boolean enabled =</span>
+<span class="fc" id="L47">                flags.agentAccess(tenantId).orElse(AgentAccess.DEFAULT).enabled();</span>
+<span class="fc" id="L48">        cache.put(tenantId, new Cached(enabled, now));</span>
+<span class="fc" id="L49">        return enabled;</span>
+    }
+
+    @Transactional(readOnly = true)
+    public AgentAccess get(Actor actor) {
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (!TicketPolicy.canReadAgentAccess(actor)) {</span>
+<span class="fc" id="L55">            throw new NotPermittedException(&quot;read agent access&quot;);</span>
+        }
+<span class="fc" id="L57">        return flags.agentAccess(actor.tenantId()).orElse(AgentAccess.DEFAULT);</span>
+    }
+
+    @Transactional
+    public AgentAccess change(Actor actor, boolean enabled) {
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        if (!TicketPolicy.canChangeAgentAccess(actor)) {</span>
+<span class="fc" id="L63">            throw new NotPermittedException(&quot;change agent access&quot;);</span>
+        }
+<span class="fc" id="L65">        Instant now = clock.instant();</span>
+<span class="fc" id="L66">        flags.saveAgentAccess(actor.tenantId(), enabled, actor.userId(), now);</span>
+<span class="fc" id="L67">        cache.remove(actor.tenantId());</span>
+<span class="fc" id="L68">        log.warn(</span>
+                &quot;Agent access {} for tenant {} by supervisor {}&quot;,
+<span class="fc bfc" id="L70" title="All 2 branches covered.">                enabled ? &quot;enabled&quot; : &quot;DISABLED&quot;,</span>
+<span class="fc" id="L71">                actor.tenantId(),</span>
+<span class="fc" id="L72">                actor.userId());</span>
+<span class="fc" id="L73">        return new AgentAccess(enabled, now, actor.userId());</span>
+    }
+
+<span class="fc" id="L76">    private record Cached(boolean enabled, Instant fetchedAt) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Views.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-mcp</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.mcp</a> &gt; <span class="el_source">Views.java</span></div><h1>Views.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.mcp;
+
+import com.specshield.agentgate.application.StatusChange;
+import com.specshield.agentgate.domain.AssignmentCheck;
+import com.specshield.agentgate.domain.Comment;
+import com.specshield.agentgate.domain.Technician;
+import com.specshield.agentgate.domain.Ticket;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.UUID;
+
+/**
+ * Domain objects as tool structuredContent: snake_case maps matching {@link ToolSchemas}. No user ids, and no text
+ * written by end users: that goes through {@link UntrustedContent}.
+ */
+final class Views {
+
+    private Views() {}
+
+    static Map&lt;String, Object&gt; summary(Ticket t) {
+<span class="fc" id="L23">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L24">        m.put(&quot;ticket_number&quot;, t.number().toString());</span>
+<span class="fc" id="L25">        m.put(&quot;status&quot;, t.status().name());</span>
+<span class="fc" id="L26">        m.put(&quot;priority&quot;, t.priority().name());</span>
+<span class="fc" id="L27">        m.put(&quot;assigned_technician_id&quot;, id(t.assignedTechnicianId()));</span>
+<span class="fc" id="L28">        m.put(&quot;updated_at&quot;, t.updatedAt().toString());</span>
+<span class="fc" id="L29">        return m;</span>
+    }
+
+    static Map&lt;String, Object&gt; ticket(
+            Ticket t,
+            List&lt;Comment&gt; comments,
+            List&lt;StatusChange&gt; history,
+            List&lt;Technician&gt; technicians,
+            UntrustedContent untrusted) {
+<span class="fc" id="L38">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L39">        m.put(&quot;ticket_number&quot;, t.number().toString());</span>
+<span class="fc" id="L40">        m.put(&quot;priority&quot;, t.priority().name());</span>
+<span class="fc" id="L41">        m.put(&quot;status&quot;, t.status().name());</span>
+<span class="fc" id="L42">        m.put(&quot;assigned_technician_id&quot;, id(t.assignedTechnicianId()));</span>
+<span class="fc" id="L43">        m.put(&quot;version&quot;, t.version());</span>
+<span class="fc" id="L44">        m.put(&quot;created_at&quot;, t.createdAt().toString());</span>
+<span class="fc" id="L45">        m.put(&quot;updated_at&quot;, t.updatedAt().toString());</span>
+<span class="fc" id="L46">        m.put(&quot;created_by_type&quot;, t.createdBy().type().name());</span>
+<span class="fc" id="L47">        List&lt;Map&lt;String, Object&gt;&gt; commentViews = new java.util.ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        for (int i = 0; i &lt; comments.size(); i++) {</span>
+<span class="fc" id="L49">            commentViews.add(comment(i, comments.get(i)));</span>
+        }
+<span class="fc" id="L51">        m.put(&quot;comments&quot;, commentViews);</span>
+<span class="fc" id="L52">        m.put(&quot;status_history&quot;, history.stream().map(Views::step).toList());</span>
+<span class="fc" id="L53">        m.put(&quot;technicians&quot;, technicians.stream().map(Views::technician).toList());</span>
+<span class="fc" id="L54">        m.put(&quot;untrusted_content&quot;, untrusted.items());</span>
+<span class="fc" id="L55">        return m;</span>
+    }
+
+    /** All end-user text of a ticket and its comments, in the envelope. */
+    static UntrustedContent untrusted(Ticket t, List&lt;Comment&gt; comments) {
+<span class="fc" id="L60">        String number = t.number().toString();</span>
+<span class="fc" id="L61">        UntrustedContent content = new UntrustedContent()</span>
+<span class="fc" id="L62">                .add(UntrustedContent.Source.TICKET_TITLE, number, null, t.title())</span>
+<span class="fc" id="L63">                .add(UntrustedContent.Source.TICKET_DESCRIPTION, number, null, t.description())</span>
+<span class="fc" id="L64">                .add(UntrustedContent.Source.TICKET_SITE_ADDRESS, number, null, t.siteAddress());</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        for (int i = 0; i &lt; comments.size(); i++) {</span>
+<span class="fc" id="L66">            content.add(</span>
+<span class="fc" id="L67">                    UntrustedContent.Source.COMMENT, number, i, comments.get(i).body());</span>
+        }
+<span class="fc" id="L69">        return content;</span>
+    }
+
+    static Map&lt;String, Object&gt; comment(int index, Comment c) {
+<span class="fc" id="L73">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L74">        m.put(&quot;comment_index&quot;, index);</span>
+<span class="fc" id="L75">        m.put(&quot;author_type&quot;, c.author().type().name());</span>
+<span class="fc" id="L76">        m.put(&quot;created_at&quot;, c.createdAt().toString());</span>
+<span class="fc" id="L77">        return m;</span>
+    }
+
+    static Map&lt;String, Object&gt; step(StatusChange s) {
+<span class="fc" id="L81">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L82">        m.put(&quot;at&quot;, s.at().toString());</span>
+<span class="fc" id="L83">        m.put(&quot;action&quot;, s.action().name());</span>
+<span class="fc" id="L84">        m.put(&quot;status&quot;, s.status().name());</span>
+<span class="fc" id="L85">        m.put(&quot;actor_type&quot;, s.actorType().name());</span>
+<span class="fc" id="L86">        return m;</span>
+    }
+
+    static Map&lt;String, Object&gt; technician(Technician t) {
+<span class="fc" id="L90">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L91">        m.put(&quot;technician_id&quot;, t.id().toString());</span>
+<span class="fc" id="L92">        m.put(&quot;name&quot;, t.name());</span>
+<span class="fc" id="L93">        m.put(&quot;skills&quot;, List.copyOf(new TreeSet&lt;&gt;(t.skills())));</span>
+<span class="fc" id="L94">        m.put(&quot;region&quot;, t.region());</span>
+<span class="fc" id="L95">        return m;</span>
+    }
+
+    static Map&lt;String, Object&gt; warning(AssignmentCheck.Warning w) {
+<span class="fc" id="L99">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L100">        m.put(&quot;kind&quot;, w.kind().name());</span>
+<span class="fc" id="L101">        m.put(&quot;message&quot;, w.message());</span>
+<span class="fc" id="L102">        return m;</span>
+    }
+
+    private static String id(UUID id) {
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        return id == null ? null : id.toString();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

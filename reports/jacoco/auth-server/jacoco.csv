@@ -1,0 +1,34 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+auth-server,com.specshield.agentgate.auth.tokens,ResourceIndicators.InvalidTargetException,0,4,0,0,0,2,0,1,0,1
+auth-server,com.specshield.agentgate.auth.tokens,AuthorizationRequestValidator,28,40,1,1,9,12,2,2,1,2
+auth-server,com.specshield.agentgate.auth.tokens,RotatingJwks,9,169,2,8,2,30,2,15,0,12
+auth-server,com.specshield.agentgate.auth.tokens,ResourceIndicators,0,71,1,15,0,15,1,10,0,3
+auth-server,com.specshield.agentgate.auth.tokens,AccessTokenCustomizer,3,153,3,13,0,39,3,10,0,5
+auth-server,com.specshield.agentgate.auth.tokens,PublicClientRefreshAuthentication.Converter,2,57,7,9,1,12,7,3,0,2
+auth-server,com.specshield.agentgate.auth.tokens,RotatingRefreshTokenGenerator,2,70,5,7,1,18,5,3,0,2
+auth-server,com.specshield.agentgate.auth.tokens,PublicClientRefreshAuthentication.Provider,5,54,3,7,1,14,3,5,0,3
+auth-server,com.specshield.agentgate.auth.tokens,RotatingJwks.Key,0,9,0,0,0,1,0,1,0,1
+auth-server,com.specshield.agentgate.auth.clients,HttpsMetadataFetcher,100,98,10,12,23,21,7,8,0,4
+auth-server,com.specshield.agentgate.auth.clients,Scopes,0,36,0,0,0,8,0,3,0,3
+auth-server,com.specshield.agentgate.auth.clients,ClientMetadataDocuments.new LinkedHashMap() {...},0,24,0,2,0,2,0,3,0,2
+auth-server,com.specshield.agentgate.auth.clients,ClientMetadataDocuments.InvalidMetadataException,0,4,0,0,0,2,0,1,0,1
+auth-server,com.specshield.agentgate.auth.clients,ClientPolicy,4,201,2,4,0,62,2,16,0,15
+auth-server,com.specshield.agentgate.auth.clients,ClientMetadataDocuments.Cached,0,9,0,0,0,1,0,1,0,1
+auth-server,com.specshield.agentgate.auth.clients,AgentGateClientRepository,0,178,0,18,0,35,0,14,0,5
+auth-server,com.specshield.agentgate.auth.clients,MetadataFetcher.Fetched,0,9,0,0,0,1,0,1,0,1
+auth-server,com.specshield.agentgate.auth.clients,ClientMetadataDocuments,19,488,17,83,3,101,17,45,0,12
+auth-server,com.specshield.agentgate.auth.clients,AgentGateClientRepository.new LinkedHashMap() {...},0,33,0,2,0,5,0,3,0,2
+auth-server,com.specshield.agentgate.auth.clients,PublicAddressGuard,18,198,25,53,1,23,21,20,0,2
+auth-server,com.specshield.agentgate.auth.web,ConsentController,11,171,4,10,3,33,4,6,0,3
+auth-server,com.specshield.agentgate.auth.web,ConsentController.ScopeView,0,12,0,0,0,1,0,1,0,1
+auth-server,com.specshield.agentgate.auth.web,LoginController,0,20,0,0,0,6,0,2,0,2
+auth-server,com.specshield.agentgate.auth.config,AuthProperties.Keys,0,23,0,4,0,4,0,3,0,1
+auth-server,com.specshield.agentgate.auth.config,AuthProperties.DynamicClients,0,15,0,2,0,3,0,2,0,1
+auth-server,com.specshield.agentgate.auth.config,AuthProperties,5,118,2,12,0,18,2,10,0,5
+auth-server,com.specshield.agentgate.auth.config,AuthProperties.Resources,0,17,0,0,0,4,0,1,0,1
+auth-server,com.specshield.agentgate.auth.config,AuthProperties.ClientMetadataDocuments,0,44,0,8,0,6,0,5,0,1
+auth-server,com.specshield.agentgate.auth.config,AuthServerSecurityConfig,2,471,4,10,0,89,5,42,1,39
+auth-server,com.specshield.agentgate.auth.config,AuthServerSecurityConfig.KeyRotation,8,6,0,0,4,3,2,1,2,1
+auth-server,com.specshield.agentgate.auth.users,DemoPersonas,0,87,0,0,0,12,0,3,0,3
+auth-server,com.specshield.agentgate.auth.users,DemoPersonas.Persona,0,21,0,0,0,1,0,1,0,1
+auth-server,com.specshield.agentgate.auth.users,DemoUsersConfig,0,43,0,0,0,8,0,4,0,4

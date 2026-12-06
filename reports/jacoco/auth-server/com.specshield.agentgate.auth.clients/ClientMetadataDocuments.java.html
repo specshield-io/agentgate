@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ClientMetadataDocuments.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.clients</a> &gt; <span class="el_source">ClientMetadataDocuments.java</span></div><h1>ClientMetadataDocuments.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.clients;
+
+import com.specshield.agentgate.auth.config.AuthProperties;
+import java.net.URI;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * OAuth Client ID Metadata Documents, the registration method the MCP 2025-11-25 revision recommends: the client id is
+ * an https URL, and the document at that URL describes the client. Validation follows the MCP authorization spec:
+ *
+ * &lt;ul&gt;
+ *   &lt;li&gt;the client id is an https URL with a path, without fragment, credentials or query;
+ *   &lt;li&gt;the document is a JSON object whose {@code client_id} equals the URL exactly, with {@code client_name} and
+ *       {@code redirect_uris};
+ *   &lt;li&gt;redirect URIs are https, http on a loopback host (native apps) or a private-use scheme; never javascript, data,
+ *       file and the like;
+ *   &lt;li&gt;only public clients ({@code token_endpoint_auth_method} absent or {@code none}) using the authorization code
+ *       grant.
+ * &lt;/ul&gt;
+ *
+ * &lt;p&gt;Documents are cached for their Cache-Control max-age (at least 30 seconds, at most the configured TTL); failed
+ * fetches are remembered for 30 seconds. The resulting client gets {@link ClientPolicy#mcpClient} (consent, PKCE, MCP
+ * resource only).
+ */
+public class ClientMetadataDocuments {
+
+<span class="fc" id="L43">    static final Duration MIN_TTL = Duration.ofSeconds(30);</span>
+    static final int MAX_REDIRECT_URIS = 10;
+    static final int MAX_NAME = 100;
+<span class="fc" id="L46">    private static final Set&lt;String&gt; FORBIDDEN_SCHEMES =</span>
+<span class="fc" id="L47">            Set.of(&quot;javascript&quot;, &quot;data&quot;, &quot;file&quot;, &quot;vbscript&quot;, &quot;about&quot;, &quot;blob&quot;, &quot;ftp&quot;, &quot;ws&quot;, &quot;wss&quot;);</span>
+
+<span class="fc" id="L49">    private static final Logger log = LoggerFactory.getLogger(ClientMetadataDocuments.class);</span>
+
+    private final MetadataFetcher fetcher;
+    private final ClientPolicy policy;
+    private final AuthProperties.ClientMetadataDocuments settings;
+    private final Clock clock;
+<span class="fc" id="L55">    private final JsonMapper json = JsonMapper.builder().build();</span>
+    private final Map&lt;String, Cached&gt; cache;
+
+<span class="fc" id="L58">    private record Cached(Optional&lt;RegisteredClient&gt; client, Instant expiresAt) {}</span>
+
+    public ClientMetadataDocuments(
+            MetadataFetcher fetcher,
+            ClientPolicy policy,
+            AuthProperties.ClientMetadataDocuments settings,
+<span class="fc" id="L64">            Clock clock) {</span>
+<span class="fc" id="L65">        this.fetcher = fetcher;</span>
+<span class="fc" id="L66">        this.policy = policy;</span>
+<span class="fc" id="L67">        this.settings = settings;</span>
+<span class="fc" id="L68">        this.clock = clock;</span>
+<span class="fc" id="L69">        int max = settings.maxCached();</span>
+<span class="fc" id="L70">        this.cache = new LinkedHashMap&lt;&gt;(16, 0.75f, true) {</span>
+            @Override
+            protected boolean removeEldestEntry(Map.Entry&lt;String, Cached&gt; eldest) {
+<span class="fc bfc" id="L73" title="All 2 branches covered.">                return size() &gt; max;</span>
+            }
+        };
+<span class="fc" id="L76">    }</span>
+
+    /** True if the client id has the shape of a metadata document URL. */
+    public static boolean isMetadataUrl(String clientId) {
+<span class="pc bpc" id="L80" title="1 of 6 branches missed.">        if (clientId == null || clientId.length() &gt; 2048 || !clientId.startsWith(&quot;https://&quot;)) {</span>
+<span class="fc" id="L81">            return false;</span>
+        }
+        try {
+<span class="fc" id="L84">            URI uri = new URI(clientId);</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">            return uri.getHost() != null</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">                    &amp;&amp; uri.getRawUserInfo() == null</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">                    &amp;&amp; uri.getRawFragment() == null</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">                    &amp;&amp; uri.getRawQuery() == null</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">                    &amp;&amp; uri.getRawPath() != null</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                    &amp;&amp; uri.getRawPath().length() &gt; 1;</span>
+<span class="fc" id="L91">        } catch (java.net.URISyntaxException e) {</span>
+<span class="fc" id="L92">            return false;</span>
+        }
+    }
+
+    public Optional&lt;RegisteredClient&gt; resolve(String clientId) {
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (!isMetadataUrl(clientId)) {</span>
+<span class="fc" id="L98">            return Optional.empty();</span>
+        }
+<span class="fc" id="L100">        Instant now = clock.instant();</span>
+<span class="fc" id="L101">        synchronized (cache) {</span>
+<span class="fc" id="L102">            Cached cached = cache.get(clientId);</span>
+<span class="pc bpc" id="L103" title="1 of 4 branches missed.">            if (cached != null &amp;&amp; cached.expiresAt().isAfter(now)) {</span>
+<span class="fc" id="L104">                return cached.client();</span>
+            }
+<span class="fc" id="L106">        }</span>
+<span class="fc" id="L107">        Cached entry = load(clientId, now);</span>
+<span class="fc" id="L108">        synchronized (cache) {</span>
+<span class="fc" id="L109">            cache.put(clientId, entry);</span>
+<span class="fc" id="L110">        }</span>
+<span class="fc" id="L111">        return entry.client();</span>
+    }
+
+    private Cached load(String clientId, Instant now) {
+        try {
+<span class="fc" id="L116">            MetadataFetcher.Fetched fetched = fetcher.fetch(URI.create(clientId));</span>
+<span class="fc" id="L117">            RegisteredClient client = toClient(clientId, json.readTree(fetched.body()));</span>
+<span class="fc" id="L118">            Duration ttl = fetched.maxAge().orElse(settings.cacheTtl());</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">            ttl = ttl.compareTo(MIN_TTL) &lt; 0</span>
+<span class="nc" id="L120">                    ? MIN_TTL</span>
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">                    : ttl.compareTo(settings.cacheTtl()) &gt; 0 ? settings.cacheTtl() : ttl;</span>
+<span class="fc" id="L122">            return new Cached(Optional.of(client), now.plus(ttl));</span>
+<span class="fc" id="L123">        } catch (java.io.IOException | RuntimeException e) {</span>
+<span class="fc" id="L124">            log.warn(</span>
+                    &quot;client metadata document from host {} rejected: {}&quot;,
+<span class="fc" id="L126">                    loggable(URI.create(clientId).getHost()),</span>
+<span class="fc" id="L127">                    e.getClass().getSimpleName());</span>
+<span class="fc" id="L128">            return new Cached(Optional.empty(), now.plus(MIN_TTL));</span>
+        }
+    }
+
+    RegisteredClient toClient(String clientId, JsonNode doc) {
+<span class="pc bpc" id="L133" title="1 of 4 branches missed.">        if (doc == null || !doc.isObject()) {</span>
+<span class="fc" id="L134">            throw new InvalidMetadataException(&quot;not a JSON object&quot;);</span>
+        }
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (!clientId.equals(text(doc, &quot;client_id&quot;))) {</span>
+<span class="fc" id="L137">            throw new InvalidMetadataException(&quot;client_id does not match the document URL&quot;);</span>
+        }
+<span class="fc" id="L139">        String name = text(doc, &quot;client_name&quot;);</span>
+<span class="fc bfc" id="L140" title="All 6 branches covered.">        if (name == null || name.isBlank() || name.strip().length() &gt; MAX_NAME) {</span>
+<span class="fc" id="L141">            throw new InvalidMetadataException(&quot;client_name missing or too long&quot;);</span>
+        }
+<span class="fc" id="L143">        JsonNode redirects = doc.get(&quot;redirect_uris&quot;);</span>
+<span class="pc bpc" id="L144" title="1 of 8 branches missed.">        if (redirects == null || !redirects.isArray() || redirects.isEmpty() || redirects.size() &gt; MAX_REDIRECT_URIS) {</span>
+<span class="fc" id="L145">            throw new InvalidMetadataException(&quot;redirect_uris missing or invalid&quot;);</span>
+        }
+<span class="fc" id="L147">        List&lt;String&gt; redirectUris = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        for (JsonNode node : redirects) {</span>
+<span class="fc bfc" id="L149" title="All 4 branches covered.">            if (!node.isString() || !isAcceptableRedirect(node.asString())) {</span>
+<span class="fc" id="L150">                throw new InvalidMetadataException(&quot;unacceptable redirect URI&quot;);</span>
+            }
+<span class="fc" id="L152">            redirectUris.add(node.asString());</span>
+<span class="fc" id="L153">        }</span>
+<span class="fc" id="L154">        String authMethod = text(doc, &quot;token_endpoint_auth_method&quot;);</span>
+<span class="fc bfc" id="L155" title="All 4 branches covered.">        if (authMethod != null &amp;&amp; !&quot;none&quot;.equals(authMethod)) {</span>
+<span class="fc" id="L156">            throw new InvalidMetadataException(&quot;only public clients (token_endpoint_auth_method none) are supported&quot;);</span>
+        }
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        if (!listAbsentOrContains(doc, &quot;grant_types&quot;, &quot;authorization_code&quot;)</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">                || !listAbsentOrContains(doc, &quot;response_types&quot;, &quot;code&quot;)) {</span>
+<span class="fc" id="L160">            throw new InvalidMetadataException(&quot;the authorization code grant is required&quot;);</span>
+        }
+<span class="fc" id="L162">        RegisteredClient requested = ClientPolicy.newMcpClient(clientId, clientId)</span>
+<span class="fc" id="L163">                .clientName(name.strip())</span>
+<span class="fc" id="L164">                .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)</span>
+<span class="fc" id="L165">                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)</span>
+<span class="fc" id="L166">                .redirectUris(uris -&gt; uris.addAll(redirectUris))</span>
+<span class="fc" id="L167">                .build();</span>
+<span class="fc" id="L168">        return policy.mcpClient(requested);</span>
+    }
+
+    /** https anywhere; http only to a loopback host; otherwise a private-use scheme (RFC 8252) that is not dangerous. */
+    static boolean isAcceptableRedirect(String value) {
+        try {
+<span class="fc" id="L174">            URI uri = new URI(value);</span>
+<span class="pc bpc" id="L175" title="1 of 2 branches missed.">            String scheme = uri.getScheme() == null ? null : uri.getScheme().toLowerCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L176" title="1 of 4 branches missed.">            if (scheme == null || uri.getRawFragment() != null) {</span>
+<span class="fc" id="L177">                return false;</span>
+            }
+<span class="fc bfc" id="L179" title="All 2 branches covered.">            if (scheme.equals(&quot;https&quot;)) {</span>
+<span class="pc bpc" id="L180" title="1 of 2 branches missed.">                return uri.getHost() != null;</span>
+            }
+<span class="fc bfc" id="L182" title="All 2 branches covered.">            if (scheme.equals(&quot;http&quot;)) {</span>
+<span class="fc" id="L183">                return isLoopback(uri.getHost());</span>
+            }
+<span class="pc bpc" id="L185" title="1 of 4 branches missed.">            return !FORBIDDEN_SCHEMES.contains(scheme) &amp;&amp; scheme.matches(&quot;[a-z][a-z0-9+.-]*&quot;);</span>
+<span class="nc" id="L186">        } catch (java.net.URISyntaxException e) {</span>
+<span class="nc" id="L187">            return false;</span>
+        }
+    }
+
+    /** A host name safe to log: only letters, digits, dots and hyphens, at most 100 characters. */
+    static String loggable(String host) {
+<span class="pc bpc" id="L193" title="1 of 2 branches missed.">        String safe = host == null ? &quot;&quot; : host.replaceAll(&quot;[^A-Za-z0-9.-]&quot;, &quot;?&quot;);</span>
+<span class="pc bpc" id="L194" title="1 of 2 branches missed.">        return safe.length() &gt; 100 ? safe.substring(0, 100) : safe;</span>
+    }
+
+    static boolean isLoopback(String host) {
+<span class="pc bpc" id="L198" title="2 of 6 branches missed.">        return &quot;localhost&quot;.equals(host) || &quot;127.0.0.1&quot;.equals(host) || &quot;[::1]&quot;.equals(host);</span>
+    }
+
+    private static boolean listAbsentOrContains(JsonNode doc, String field, String value) {
+<span class="fc" id="L202">        JsonNode node = doc.get(field);</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        if (node == null) {</span>
+<span class="fc" id="L204">            return true;</span>
+        }
+<span class="fc bfc" id="L206" title="All 2 branches covered.">        if (!node.isArray()) {</span>
+<span class="fc" id="L207">            return false;</span>
+        }
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        for (JsonNode item : node) {</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">            if (value.equals(item.asString())) {</span>
+<span class="fc" id="L211">                return true;</span>
+            }
+<span class="fc" id="L213">        }</span>
+<span class="fc" id="L214">        return false;</span>
+    }
+
+    private static String text(JsonNode doc, String field) {
+<span class="fc" id="L218">        JsonNode node = doc.get(field);</span>
+<span class="pc bpc" id="L219" title="1 of 4 branches missed.">        return node != null &amp;&amp; node.isString() ? node.asString() : null;</span>
+    }
+
+    static final class InvalidMetadataException extends RuntimeException {
+        InvalidMetadataException(String message) {
+<span class="fc" id="L224">            super(message);</span>
+<span class="fc" id="L225">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

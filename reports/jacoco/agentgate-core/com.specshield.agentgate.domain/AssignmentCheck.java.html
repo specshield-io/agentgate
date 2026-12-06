@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AssignmentCheck.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.domain</a> &gt; <span class="el_source">AssignmentCheck.java</span></div><h1>AssignmentCheck.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.domain;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * Advice for an assignment: does the technician have the skills the ticket seems to need, and do they cover the site's
+ * region? Warnings only; the assignment itself is allowed by {@link TicketPolicy} alone.
+ *
+ * &lt;p&gt;The ticket text is untrusted. It is only matched against a fixed keyword list here; nothing in it can change what
+ * is checked or add a warning of its own.
+ */
+public final class AssignmentCheck {
+
+    /** Keyword (whole word, lower case) to skill, in the demo data's vocabulary. */
+<span class="fc" id="L22">    private static final Map&lt;String, String&gt; KEYWORDS = keywords();</span>
+
+<span class="fc" id="L24">    private static final Set&lt;String&gt; REGIONS = Set.of(&quot;north&quot;, &quot;south&quot;, &quot;east&quot;, &quot;west&quot;);</span>
+<span class="fc" id="L25">    private static final Pattern WORD = Pattern.compile(&quot;[^a-z]+&quot;);</span>
+
+<span class="fc" id="L27">    public enum Kind {</span>
+<span class="fc" id="L28">        SKILL_MISMATCH,</span>
+<span class="fc" id="L29">        REGION_MISMATCH</span>
+    }
+
+<span class="fc" id="L32">    public record Warning(Kind kind, String message) {}</span>
+
+    private AssignmentCheck() {}
+
+    /** The skills the ticket's title and description point to (may be empty). */
+    public static Set&lt;String&gt; requiredSkills(Ticket ticket) {
+<span class="fc" id="L38">        Set&lt;String&gt; skills = new LinkedHashSet&lt;&gt;();</span>
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">        String text = (ticket.title() + &quot; &quot; + (ticket.description() == null ? &quot;&quot; : ticket.description()))</span>
+<span class="fc" id="L40">                .toLowerCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        for (String word : WORD.split(text)) {</span>
+<span class="fc" id="L42">            String skill = KEYWORDS.get(word);</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">            if (skill != null) {</span>
+<span class="fc" id="L44">                skills.add(skill);</span>
+            }
+        }
+<span class="fc" id="L47">        return skills;</span>
+    }
+
+    /** The service region the site address names, if it names exactly one. */
+    public static java.util.Optional&lt;String&gt; siteRegion(Ticket ticket) {
+<span class="fc" id="L52">        Set&lt;String&gt; found = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        for (String word : WORD.split(ticket.siteAddress().toLowerCase(Locale.ROOT))) {</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">            if (REGIONS.contains(word)) {</span>
+<span class="fc" id="L55">                found.add(word);</span>
+            }
+        }
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        return found.size() == 1 ? java.util.Optional.of(found.iterator().next()) : java.util.Optional.empty();</span>
+    }
+
+    public static List&lt;Warning&gt; warnings(Ticket ticket, Technician technician) {
+<span class="fc" id="L62">        List&lt;Warning&gt; warnings = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L63">        Set&lt;String&gt; missing = new LinkedHashSet&lt;&gt;(requiredSkills(ticket));</span>
+<span class="fc" id="L64">        missing.removeAll(technician.skills());</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (!missing.isEmpty()) {</span>
+<span class="fc" id="L66">            warnings.add(new Warning(</span>
+                    Kind.SKILL_MISMATCH,
+<span class="fc" id="L68">                    &quot;The ticket looks like &quot; + String.join(&quot;, &quot;, missing) + &quot; work; the technician's skills are &quot;</span>
+<span class="fc" id="L69">                            + String.join(&quot;, &quot;, new java.util.TreeSet&lt;&gt;(technician.skills())) + &quot;.&quot;));</span>
+        }
+<span class="fc" id="L71">        siteRegion(ticket)</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">                .filter(region -&gt; !region.equalsIgnoreCase(technician.region()))</span>
+<span class="fc" id="L73">                .ifPresent(region -&gt; warnings.add(new Warning(</span>
+                        Kind.REGION_MISMATCH,
+<span class="fc" id="L75">                        &quot;The site is in the &quot; + region + &quot; region; the technician covers &quot; + technician.region()</span>
+                                + &quot;.&quot;)));
+<span class="fc" id="L77">        return List.copyOf(warnings);</span>
+    }
+
+    private static Map&lt;String, String&gt; keywords() {
+<span class="fc" id="L81">        Map&lt;String, String&gt; k = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        for (String w : List.of(</span>
+                &quot;heat&quot;, &quot;heating&quot;, &quot;furnace&quot;, &quot;thermostat&quot;, &quot;hvac&quot;, &quot;ac&quot;, &quot;air&quot;, &quot;cooling&quot;, &quot;vent&quot;, &quot;venting&quot;, &quot;fan&quot;)) {
+<span class="fc" id="L84">            k.put(w, &quot;hvac&quot;);</span>
+<span class="fc" id="L85">        }</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        for (String w : List.of(</span>
+                &quot;sink&quot;,
+                &quot;toilet&quot;,
+                &quot;faucet&quot;,
+                &quot;drain&quot;,
+                &quot;draining&quot;,
+                &quot;leak&quot;,
+                &quot;leaking&quot;,
+                &quot;pipe&quot;,
+                &quot;pump&quot;,
+                &quot;water&quot;,
+                &quot;plumbing&quot;)) {
+<span class="fc" id="L98">            k.put(w, &quot;plumbing&quot;);</span>
+<span class="fc" id="L99">        }</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        for (String w : List.of(</span>
+                &quot;breaker&quot;, &quot;outlet&quot;, &quot;gfci&quot;, &quot;light&quot;, &quot;lights&quot;, &quot;wiring&quot;, &quot;electrical&quot;, &quot;detector&quot;, &quot;flickering&quot;)) {
+<span class="fc" id="L102">            k.put(w, &quot;electrical&quot;);</span>
+<span class="fc" id="L103">        }</span>
+        for (String w :
+<span class="fc bfc" id="L105" title="All 2 branches covered.">                List.of(&quot;dishwasher&quot;, &quot;refrigerator&quot;, &quot;fridge&quot;, &quot;dryer&quot;, &quot;washer&quot;, &quot;oven&quot;, &quot;appliance&quot;, &quot;appliances&quot;)) {</span>
+<span class="fc" id="L106">            k.put(w, &quot;appliances&quot;);</span>
+<span class="fc" id="L107">        }</span>
+<span class="fc" id="L108">        return Map.copyOf(k);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

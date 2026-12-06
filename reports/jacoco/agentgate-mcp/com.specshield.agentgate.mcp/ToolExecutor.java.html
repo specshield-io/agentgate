@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ToolExecutor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-mcp</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.mcp</a> &gt; <span class="el_source">ToolExecutor.java</span></div><h1>ToolExecutor.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.mcp;
+
+import com.specshield.agentgate.application.AgentAccessService;
+import com.specshield.agentgate.application.AgentAuditLog;
+import com.specshield.agentgate.application.AgentCall;
+import com.specshield.agentgate.application.Caller;
+import com.specshield.agentgate.application.Callers;
+import com.specshield.agentgate.application.CorrelationIds;
+import com.specshield.agentgate.application.IdempotencyService;
+import com.specshield.agentgate.application.NotFoundException;
+import com.specshield.agentgate.application.StaleVersionException;
+import com.specshield.agentgate.application.StoredResponse;
+import com.specshield.agentgate.application.UnknownCallerException;
+import com.specshield.agentgate.domain.Actor;
+import com.specshield.agentgate.domain.IllegalTransitionException;
+import com.specshield.agentgate.domain.InvalidInputException;
+import com.specshield.agentgate.domain.NotPermittedException;
+import com.specshield.agentgate.domain.TicketClosedException;
+import io.modelcontextprotocol.common.McpTransportContext;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Runs every tool call through the same steps, in this order:
+ *
+ * &lt;ol&gt;
+ *   &lt;li&gt;the caller: a token that acts for a user of a tenant ({@code forbidden} otherwise), always as an AGENT;
+ *   &lt;li&gt;the tenant's kill switch ({@code disabled}; {@link AgentAccessService}, cached at most one second);
+ *   &lt;li&gt;the rate limits per client and user ({@code rate_limited} with {@code retry_after}; {@link AgentRateLimiter});
+ *   &lt;li&gt;the tool's scope ({@code insufficient_scope});
+ *   &lt;li&gt;the arguments against the tool's input schema ({@code validation});
+ *   &lt;li&gt;for tools with an {@code idempotency_key}: replay a completed call with the same key and arguments, refuse the
+ *       key with other arguments ({@code conflict});
+ *   &lt;li&gt;the handler, which calls the application services (their policies apply exactly as for REST).
+ * &lt;/ol&gt;
+ *
+ * Expected failures become tool results with {@code isError: true} and {@code &quot;&lt;kind&gt;: &lt;message&gt;&quot;}; anything else is
+ * logged with the correlation id and reported as {@code internal_error} without details. Every call of a tenant's
+ * caller, whatever its outcome, writes one {@code agent_audit} row and feeds the anomaly signal.
+ */
+@Component
+public class ToolExecutor {
+
+    static final String IDEMPOTENCY_KEY = &quot;idempotency_key&quot;;
+    static final String UNKNOWN_CLIENT = &quot;unknown&quot;;
+
+<span class="fc" id="L58">    private static final Logger log = LoggerFactory.getLogger(ToolExecutor.class);</span>
+
+    private final Callers callers;
+    private final IdempotencyService idempotency;
+    private final AgentAccessService agentAccess;
+    private final AgentRateLimiter rateLimiter;
+    private final SuspiciousActivityMonitor anomalies;
+    private final AgentAuditLog agentAudit;
+    private final Clock clock;
+    private final JsonMapper json;
+
+    @SuppressWarnings(&quot;java:S107&quot;) // one collaborator per guard, each with its own tests
+    public ToolExecutor(
+            Callers callers,
+            IdempotencyService idempotency,
+            AgentAccessService agentAccess,
+            AgentRateLimiter rateLimiter,
+            SuspiciousActivityMonitor anomalies,
+            AgentAuditLog agentAudit,
+            Clock clock,
+<span class="fc" id="L78">            JsonMapper json) {</span>
+<span class="fc" id="L79">        this.callers = callers;</span>
+<span class="fc" id="L80">        this.idempotency = idempotency;</span>
+<span class="fc" id="L81">        this.agentAccess = agentAccess;</span>
+<span class="fc" id="L82">        this.rateLimiter = rateLimiter;</span>
+<span class="fc" id="L83">        this.anomalies = anomalies;</span>
+<span class="fc" id="L84">        this.agentAudit = agentAudit;</span>
+<span class="fc" id="L85">        this.clock = clock;</span>
+<span class="fc" id="L86">        this.json = json;</span>
+<span class="fc" id="L87">    }</span>
+
+    McpStatelessServerFeatures.SyncToolSpecification specification(AgentTool tool) {
+<span class="fc" id="L90">        ArgumentValidator validator = new ArgumentValidator(tool.inputSchema(), json);</span>
+<span class="fc" id="L91">        return McpStatelessServerFeatures.SyncToolSpecification.builder()</span>
+<span class="fc" id="L92">                .tool(tool.toMcp())</span>
+<span class="fc" id="L93">                .callHandler((context, request) -&gt; call(tool, validator, context, request.arguments()))</span>
+<span class="fc" id="L94">                .build();</span>
+    }
+
+    McpSchema.CallToolResult call(
+            AgentTool tool, ArgumentValidator validator, McpTransportContext context, Map&lt;String, Object&gt; arguments) {
+<span class="fc" id="L99">        String correlationId = McpCallContext.correlationId(context);</span>
+<span class="fc" id="L100">        MDC.put(CorrelationIds.MDC_KEY, correlationId);</span>
+<span class="fc" id="L101">        Instant start = clock.instant();</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        Map&lt;String, Object&gt; args = arguments == null ? Map.of() : arguments;</span>
+<span class="fc" id="L103">        Caller caller = McpCallContext.caller(context).orElse(null);</span>
+<span class="fc" id="L104">        ToolError.Kind failure = null;</span>
+        try {
+<span class="fc" id="L106">            return success(run(tool, validator, caller, args));</span>
+<span class="fc" id="L107">        } catch (ToolError e) {</span>
+<span class="fc" id="L108">            failure = e.kind();</span>
+<span class="fc" id="L109">            return error(e.kind(), e.getMessage());</span>
+<span class="fc" id="L110">        } catch (RuntimeException e) {</span>
+<span class="fc" id="L111">            ToolError mapped = mapped(tool, e, correlationId);</span>
+<span class="fc" id="L112">            failure = mapped.kind();</span>
+<span class="fc" id="L113">            return error(mapped.kind(), mapped.getMessage());</span>
+        } finally {
+<span class="fc" id="L115">            afterCall(tool, caller, args, failure, start, correlationId);</span>
+<span class="fc" id="L116">            MDC.remove(CorrelationIds.MDC_KEY);</span>
+        }
+    }
+
+    private AgentTool.Output run(AgentTool tool, ArgumentValidator validator, Caller caller, Map&lt;String, Object&gt; args) {
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (caller == null) {</span>
+<span class="fc" id="L122">            throw new ToolError(ToolError.Kind.FORBIDDEN, &quot;This token does not act for a user of a tenant.&quot;);</span>
+        }
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        if (!agentAccess.enabled(caller.tenantId())) {</span>
+<span class="fc" id="L125">            throw new ToolError(</span>
+                    ToolError.Kind.DISABLED,
+                    &quot;AI agent access is switched off for this company by a supervisor. Tell the user; do not retry&quot;
+                            + &quot; until a supervisor switches it on again.&quot;);
+        }
+<span class="fc" id="L130">        rateLimiter.acquire(caller, tool.write());</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (!caller.scopes().contains(tool.scope())) {</span>
+<span class="fc" id="L132">            throw new ToolError(</span>
+                    ToolError.Kind.INSUFFICIENT_SCOPE,
+<span class="fc" id="L134">                    &quot;The token lacks the scope &quot; + tool.scope() + &quot; that &quot; + tool.name() + &quot; needs.&quot;);</span>
+        }
+<span class="fc" id="L136">        validator.validate(args);</span>
+<span class="fc" id="L137">        Actor actor = actor(caller);</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        return tool.idempotent()</span>
+<span class="fc" id="L139">                ? idempotent(tool, actor, caller, args)</span>
+<span class="fc" id="L140">                : tool.handler().handle(actor, args);</span>
+    }
+
+    /** The agent audit row and the anomaly signal; neither may change the result the agent gets. */
+    private void afterCall(
+            AgentTool tool,
+            Caller caller,
+            Map&lt;String, Object&gt; args,
+            ToolError.Kind failure,
+            Instant start,
+            String correlationId) {
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        if (caller == null) {</span>
+<span class="fc" id="L152">            log.warn(&quot;MCP tool {} called without a tenant caller (correlation id {})&quot;, tool.name(), correlationId);</span>
+<span class="fc" id="L153">            return;</span>
+        }
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        String clientId = caller.clientId() == null ? UNKNOWN_CLIENT : caller.clientId();</span>
+        try {
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            if (failure != null) {</span>
+<span class="fc" id="L158">                anomalies.observe(clientId, failure);</span>
+            }
+<span class="fc" id="L160">            Instant end = clock.instant();</span>
+<span class="fc" id="L161">            agentAudit.record(new AgentCall(</span>
+<span class="fc" id="L162">                    caller.tenantId(),</span>
+                    start,
+                    clientId,
+<span class="fc" id="L165">                    caller.userId(),</span>
+<span class="fc" id="L166">                    tool.name(),</span>
+<span class="fc" id="L167">                    ArgumentRedaction.sha256(args, json),</span>
+<span class="fc" id="L168">                    json.writeValueAsString(ArgumentRedaction.redact(args)),</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                    failure == null ? &quot;ok&quot; : failure.code(),</span>
+<span class="fc" id="L170">                    Math.max(0, Duration.between(start, end).toMillis()),</span>
+                    correlationId));
+<span class="fc" id="L172">        } catch (RuntimeException e) {</span>
+<span class="fc" id="L173">            log.error(&quot;Could not write the agent audit for {} (correlation id {})&quot;, tool.name(), correlationId, e);</span>
+<span class="fc" id="L174">        }</span>
+<span class="fc" id="L175">    }</span>
+
+    private Actor actor(Caller caller) {
+        try {
+<span class="fc" id="L179">            return callers.actorFor(caller);</span>
+<span class="fc" id="L180">        } catch (UnknownCallerException e) {</span>
+<span class="fc" id="L181">            throw new ToolError(ToolError.Kind.FORBIDDEN, &quot;This token does not act for a known user of a tenant.&quot;);</span>
+        }
+    }
+
+    /** The REST idempotency mechanism (ADR 0003's caller scoping), keyed per caller, hashing tool and arguments. */
+    private AgentTool.Output idempotent(AgentTool tool, Actor actor, Caller caller, Map&lt;String, Object&gt; args) {
+<span class="fc" id="L187">        String key = (String) args.get(IDEMPOTENCY_KEY);</span>
+<span class="fc" id="L188">        Map&lt;String, Object&gt; withoutKey = new HashMap&lt;&gt;(args);</span>
+<span class="fc" id="L189">        withoutKey.remove(IDEMPOTENCY_KEY);</span>
+<span class="fc" id="L190">        String hash = idempotency.requestHash(&quot;MCP&quot;, &quot;tools/&quot; + tool.name(), json.writeValueAsBytes(withoutKey));</span>
+<span class="fc bfc" id="L191" title="All 4 branches covered.">        switch (idempotency.begin(caller, key, hash)) {</span>
+            case IdempotencyService.Decision.Proceed _ -&gt; {
+                AgentTool.Output output;
+                try {
+<span class="fc" id="L195">                    output = tool.handler().handle(actor, args);</span>
+<span class="fc" id="L196">                } catch (RuntimeException e) {</span>
+<span class="fc" id="L197">                    idempotency.abandon(caller, key);</span>
+<span class="fc" id="L198">                    throw e;</span>
+<span class="fc" id="L199">                }</span>
+<span class="fc" id="L200">                idempotency.complete(</span>
+<span class="fc" id="L201">                        caller, key, new StoredResponse(200, json.writeValueAsBytes(output), &quot;application/json&quot;, null));</span>
+<span class="fc" id="L202">                return output;</span>
+            }
+<span class="fc" id="L204">            case IdempotencyService.Decision.Replay r -&gt; {</span>
+<span class="fc" id="L205">                AgentTool.Output stored = json.readValue(r.response().body(), AgentTool.Output.class);</span>
+<span class="fc" id="L206">                Map&lt;String, Object&gt; structured = new LinkedHashMap&lt;&gt;(stored.structured());</span>
+<span class="fc" id="L207">                structured.put(&quot;replayed&quot;, true);</span>
+<span class="fc" id="L208">                return new AgentTool.Output(structured, stored.summary() + &quot; (replayed: same idempotency_key)&quot;);</span>
+            }
+            case IdempotencyService.Decision.KeyReused _ -&gt;
+<span class="fc" id="L211">                throw new ToolError(</span>
+                        ToolError.Kind.CONFLICT,
+                        &quot;idempotency_key was already used with different arguments; use a new key for a new request.&quot;);
+            case IdempotencyService.Decision.InProgress _ -&gt;
+<span class="fc" id="L215">                throw new ToolError(</span>
+                        ToolError.Kind.CONFLICT,
+                        &quot;A call with this idempotency_key is still in progress; retry shortly.&quot;);
+        }
+    }
+
+    private McpSchema.CallToolResult success(AgentTool.Output output) {
+<span class="fc" id="L222">        return McpSchema.CallToolResult.builder()</span>
+<span class="fc" id="L223">                .structuredContent(output.structured())</span>
+<span class="fc" id="L224">                .addTextContent(output.summary())</span>
+<span class="fc" id="L225">                .isError(false)</span>
+<span class="fc" id="L226">                .build();</span>
+    }
+
+    static McpSchema.CallToolResult error(ToolError.Kind kind, String message) {
+<span class="fc" id="L230">        return McpSchema.CallToolResult.builder()</span>
+<span class="fc" id="L231">                .addTextContent(kind.code() + &quot;: &quot; + message)</span>
+<span class="fc" id="L232">                .isError(true)</span>
+<span class="fc" id="L233">                .build();</span>
+    }
+
+    private static ToolError mapped(AgentTool tool, RuntimeException e, String correlationId) {
+<span class="fc bfc" id="L237" title="All 7 branches covered.">        return switch (e) {</span>
+<span class="fc" id="L238">            case InvalidInputException v -&gt; new ToolError(ToolError.Kind.VALIDATION, v.getMessage() + &quot;.&quot;);</span>
+<span class="fc" id="L239">            case NotFoundException n -&gt;</span>
+<span class="fc" id="L240">                new ToolError(ToolError.Kind.NOT_FOUND, &quot;No such &quot; + n.kind() + &quot; is visible to you.&quot;);</span>
+<span class="fc" id="L241">            case NotPermittedException n -&gt; new ToolError(ToolError.Kind.FORBIDDEN, capitalised(n.getMessage()) + &quot;.&quot;);</span>
+<span class="fc" id="L242">            case IllegalTransitionException t -&gt; new ToolError(ToolError.Kind.INVALID_STATE, t.getMessage() + &quot;.&quot;);</span>
+            case TicketClosedException _ -&gt;
+<span class="fc" id="L244">                new ToolError(ToolError.Kind.INVALID_STATE, &quot;The ticket is closed or cancelled.&quot;);</span>
+            case StaleVersionException _ -&gt;
+<span class="fc" id="L246">                new ToolError(ToolError.Kind.CONFLICT, &quot;The ticket changed meanwhile; read it again and retry.&quot;);</span>
+            default -&gt; {
+<span class="fc" id="L248">                log.error(&quot;MCP tool {} failed unexpectedly (correlation id {})&quot;, tool.name(), correlationId, e);</span>
+<span class="fc" id="L249">                yield new ToolError(</span>
+                        ToolError.Kind.INTERNAL_ERROR, &quot;Unexpected error. Correlation id: &quot; + correlationId + &quot;.&quot;);
+            }
+        };
+    }
+
+    private static String capitalised(String message) {
+<span class="pc bpc" id="L256" title="1 of 2 branches missed.">        return message.isEmpty() ? message : Character.toUpperCase(message.charAt(0)) + message.substring(1);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

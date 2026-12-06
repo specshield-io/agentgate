@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TicketNumber.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.domain</a> &gt; <span class="el_source">TicketNumber.java</span></div><h1>TicketNumber.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.domain;
+
+import java.util.regex.Pattern;
+
+/** The human-facing ticket number, unique per tenant: {@code FS-1042}. */
+public record TicketNumber(long value) {
+
+    public static final String PREFIX = &quot;FS-&quot;;
+<span class="fc" id="L9">    private static final Pattern FORMAT = Pattern.compile(&quot;^FS-([0-9]{1,6})$&quot;);</span>
+
+<span class="fc" id="L11">    public TicketNumber {</span>
+<span class="fc bfc" id="L12" title="All 4 branches covered.">        if (value &lt; 1 || value &gt; 999_999) {</span>
+<span class="fc" id="L13">            throw new IllegalArgumentException(&quot;ticket number must be 1 to 999999&quot;);</span>
+        }
+<span class="fc" id="L15">    }</span>
+
+    public static TicketNumber parse(String text) {
+<span class="fc bfc" id="L18" title="All 2 branches covered.">        var matcher = text == null ? null : FORMAT.matcher(text);</span>
+<span class="fc bfc" id="L19" title="All 4 branches covered.">        if (matcher == null || !matcher.matches()) {</span>
+<span class="fc" id="L20">            throw new InvalidInputException(&quot;ticket number must look like FS-1042&quot;);</span>
+        }
+<span class="fc" id="L22">        return new TicketNumber(Long.parseLong(matcher.group(1)));</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="fc" id="L27">        return PREFIX + value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

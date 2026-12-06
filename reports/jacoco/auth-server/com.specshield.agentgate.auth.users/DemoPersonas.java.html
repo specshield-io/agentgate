@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DemoPersonas.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.users</a> &gt; <span class="el_source">DemoPersonas.java</span></div><h1>DemoPersonas.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.users;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * The six demo users: requester, staff and supervisor in each of the two demo tenants. Synthetic people only.
+ *
+ * &lt;p&gt;The ids are the ones agentgate-core seeds ({@code DemoData}, name-based UUIDs); both modules pin these literal
+ * values in tests, so a change on one side fails the build.
+ */
+public final class DemoPersonas {
+
+<span class="fc" id="L15">    public static final UUID CEDAR = UUID.fromString(&quot;1e029237-1173-301e-bf5a-f725ba86a08a&quot;);</span>
+<span class="fc" id="L16">    public static final UUID BLUEWATER = UUID.fromString(&quot;06d202f0-6360-33a6-96cc-c951d3594cb2&quot;);</span>
+
+    /** The public playground's tenant (agentgate-core {@code DemoData.TENANT_DEMO_PUBLIC}). It has no sign-in persona. */
+<span class="fc" id="L19">    public static final UUID DEMO_PUBLIC = UUID.fromString(&quot;28f7ab9d-f3f8-34c1-bf85-9c079c80df82&quot;);</span>
+
+    /** The staff user of demo-public that playground tokens act for ({@code DemoData.staff(TENANT_DEMO_PUBLIC)}). */
+<span class="fc" id="L22">    public static final UUID DEMO_PUBLIC_OPERATOR = UUID.fromString(&quot;219d4042-b699-3b0c-babb-9694b1c4c78b&quot;);</span>
+
+<span class="fc" id="L24">    public record Persona(</span>
+            String username, String displayName, String role, UUID tenantId, String tenantName, UUID userId) {}
+
+<span class="fc" id="L27">    public static final List&lt;Persona&gt; ALL = List.of(</span>
+            new Persona(
+                    &quot;cedar.requester&quot;,
+                    &quot;Riley Requester&quot;,
+                    &quot;REQUESTER&quot;,
+                    CEDAR,
+                    &quot;Cedar Ridge Home Services&quot;,
+<span class="fc" id="L34">                    UUID.fromString(&quot;7c71f7c7-faca-38be-849b-dcf0d68fcb10&quot;)),</span>
+            new Persona(
+                    &quot;cedar.staff&quot;,
+                    &quot;Sam Staff&quot;,
+                    &quot;STAFF&quot;,
+                    CEDAR,
+                    &quot;Cedar Ridge Home Services&quot;,
+<span class="fc" id="L41">                    UUID.fromString(&quot;f968d35b-b77c-3bf3-b6f7-91cb718d8de3&quot;)),</span>
+            new Persona(
+                    &quot;cedar.supervisor&quot;,
+                    &quot;Pat Supervisor&quot;,
+                    &quot;SUPERVISOR&quot;,
+                    CEDAR,
+                    &quot;Cedar Ridge Home Services&quot;,
+<span class="fc" id="L48">                    UUID.fromString(&quot;ab633521-e552-38ab-a75d-33ca75221b67&quot;)),</span>
+            new Persona(
+                    &quot;bluewater.requester&quot;,
+                    &quot;Riley Requester&quot;,
+                    &quot;REQUESTER&quot;,
+                    BLUEWATER,
+                    &quot;Bluewater Facility Care&quot;,
+<span class="fc" id="L55">                    UUID.fromString(&quot;12773d97-6873-316f-9761-050d300680dc&quot;)),</span>
+            new Persona(
+                    &quot;bluewater.staff&quot;,
+                    &quot;Sam Staff&quot;,
+                    &quot;STAFF&quot;,
+                    BLUEWATER,
+                    &quot;Bluewater Facility Care&quot;,
+<span class="fc" id="L62">                    UUID.fromString(&quot;763ccdae-bb46-394a-ab3c-3679477ffa74&quot;)),</span>
+            new Persona(
+                    &quot;bluewater.supervisor&quot;,
+                    &quot;Pat Supervisor&quot;,
+                    &quot;SUPERVISOR&quot;,
+                    BLUEWATER,
+                    &quot;Bluewater Facility Care&quot;,
+<span class="fc" id="L69">                    UUID.fromString(&quot;ef33e0d7-82e1-3edb-b4a2-fa8342554cd9&quot;)));</span>
+
+    private DemoPersonas() {}
+
+    public static Optional&lt;Persona&gt; byUsername(String username) {
+<span class="fc" id="L74">        return ALL.stream().filter(p -&gt; p.username().equals(username)).findFirst();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

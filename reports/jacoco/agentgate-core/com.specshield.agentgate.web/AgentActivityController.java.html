@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AgentActivityController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.web</a> &gt; <span class="el_source">AgentActivityController.java</span></div><h1>AgentActivityController.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.web;
+
+import com.specshield.agentgate.application.AgentActivityService;
+import com.specshield.agentgate.application.AgentCall;
+import com.specshield.agentgate.application.PageResult;
+import com.specshield.agentgate.domain.Actor;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The tenant's log of AI agent tool calls ({@code agent_audit}), newest first (supervisors). Read only. */
+@RestController
+@RequestMapping(path = &quot;/api/v1/agent-activity&quot;, produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = &quot;Audit&quot;)
+@SecurityRequirement(name = &quot;bearer&quot;)
+class AgentActivityController {
+
+<span class="fc" id="L30">    private static final TypeReference&lt;Map&lt;String, Object&gt;&gt; OBJECT = new TypeReference&lt;&gt;() {};</span>
+
+    private final AgentActivityService activity;
+    private final JsonMapper json;
+
+<span class="fc" id="L35">    AgentActivityController(AgentActivityService activity, JsonMapper json) {</span>
+<span class="fc" id="L36">        this.activity = activity;</span>
+<span class="fc" id="L37">        this.json = json;</span>
+<span class="fc" id="L38">    }</span>
+
+    @GetMapping
+    @Operation(
+            summary = &quot;AI agent tool calls, newest first (supervisors)&quot;,
+            description = &quot;One row per MCP tool call. Arguments only as a SHA-256 and a redacted copy (free text as its&quot;
+                    + &quot; length). `size` above 50 is treated as 50.&quot;)
+    AgentCallPageResponse search(
+            Actor actor,
+            @RequestParam(required = false) String clientId,
+            @RequestParam(defaultValue = &quot;0&quot;) int page,
+            @RequestParam(defaultValue = &quot;20&quot;) int size) {
+<span class="fc" id="L50">        PageResult&lt;AgentCall&gt; result = activity.search(actor, clientId, Pages.of(page, size));</span>
+<span class="fc" id="L51">        return new AgentCallPageResponse(</span>
+<span class="fc" id="L52">                result.items().stream().map(this::response).toList(),</span>
+<span class="fc" id="L53">                result.page(),</span>
+<span class="fc" id="L54">                result.size(),</span>
+<span class="fc" id="L55">                result.totalItems(),</span>
+<span class="fc" id="L56">                result.totalPages());</span>
+    }
+
+    private AgentCallResponse response(AgentCall c) {
+<span class="fc" id="L60">        return new AgentCallResponse(</span>
+<span class="fc" id="L61">                c.at(),</span>
+<span class="fc" id="L62">                c.clientId(),</span>
+<span class="fc" id="L63">                c.subject(),</span>
+<span class="fc" id="L64">                c.tool(),</span>
+<span class="fc" id="L65">                c.argsSha256(),</span>
+<span class="fc" id="L66">                json.readValue(c.argsRedactedJson(), OBJECT),</span>
+<span class="fc" id="L67">                c.resultStatus(),</span>
+<span class="fc" id="L68">                c.latencyMs(),</span>
+<span class="fc" id="L69">                c.correlationId());</span>
+    }
+
+    @Schema(
+            description =
+                    &quot;One agent tool call. `subject` is the user the agent acted for; `resultStatus` is `ok` or the&quot;
+                            + &quot; error kind.&quot;)
+<span class="fc" id="L76">    record AgentCallResponse(</span>
+            Instant at,
+            String clientId,
+            UUID subject,
+            String tool,
+            String argsSha256,
+            Map&lt;String, Object&gt; argsRedacted,
+            String resultStatus,
+            long latencyMs,
+            String correlationId) {}
+
+<span class="fc" id="L87">    record AgentCallPageResponse(List&lt;AgentCallResponse&gt; items, int page, int size, long totalItems, long totalPages) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SuspiciousActivityMonitor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-mcp</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.mcp</a> &gt; <span class="el_source">SuspiciousActivityMonitor.java</span></div><h1>SuspiciousActivityMonitor.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.mcp;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * The anomaly signal: an OAuth client that gets {@value #THRESHOLD} {@code insufficient_scope} or {@code validation}
+ * errors within one minute is probing (or confused). Each time that happens: a WARN log line and one increment of
+ * {@code agentgate.agent.suspicious} ({@code agentgate_agent_suspicious_total} in Prometheus). The window then starts
+ * again.
+ */
+@Component
+public class SuspiciousActivityMonitor {
+
+    static final int THRESHOLD = 3;
+<span class="fc" id="L27">    static final Duration WINDOW = Duration.ofMinutes(1);</span>
+    public static final String METRIC = &quot;agentgate.agent.suspicious&quot;;
+
+<span class="fc" id="L30">    private static final Logger log = LoggerFactory.getLogger(SuspiciousActivityMonitor.class);</span>
+<span class="fc" id="L31">    private static final Set&lt;ToolError.Kind&gt; SIGNALS =</span>
+<span class="fc" id="L32">            Set.of(ToolError.Kind.INSUFFICIENT_SCOPE, ToolError.Kind.VALIDATION);</span>
+
+    private final Clock clock;
+    private final Counter counter;
+<span class="fc" id="L36">    private final Cache&lt;String, Deque&lt;Instant&gt;&gt; recent = Caffeine.newBuilder()</span>
+<span class="fc" id="L37">            .expireAfterAccess(WINDOW.multipliedBy(2))</span>
+<span class="fc" id="L38">            .maximumSize(100_000)</span>
+<span class="fc" id="L39">            .build();</span>
+
+<span class="fc" id="L41">    public SuspiciousActivityMonitor(Clock clock, MeterRegistry meters) {</span>
+<span class="fc" id="L42">        this.clock = clock;</span>
+<span class="fc" id="L43">        this.counter = Counter.builder(METRIC)</span>
+<span class="fc" id="L44">                .description(&quot;OAuth clients with &quot; + THRESHOLD + &quot; scope or validation errors within a minute&quot;)</span>
+<span class="fc" id="L45">                .register(meters);</span>
+<span class="fc" id="L46">    }</span>
+
+    void observe(String clientId, ToolError.Kind kind) {
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (!SIGNALS.contains(kind)) {</span>
+<span class="fc" id="L50">            return;</span>
+        }
+<span class="fc" id="L52">        Instant now = clock.instant();</span>
+<span class="fc" id="L53">        Deque&lt;Instant&gt; times = recent.get(clientId, k -&gt; new ArrayDeque&lt;&gt;());</span>
+        int count;
+<span class="fc" id="L55">        synchronized (times) {</span>
+<span class="fc bfc" id="L56" title="All 4 branches covered.">            while (!times.isEmpty() &amp;&amp; !times.peekFirst().isAfter(now.minus(WINDOW))) {</span>
+<span class="fc" id="L57">                times.pollFirst();</span>
+            }
+<span class="fc" id="L59">            times.addLast(now);</span>
+<span class="fc" id="L60">            count = times.size();</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">            if (count &gt;= THRESHOLD) {</span>
+<span class="fc" id="L62">                times.clear();</span>
+            }
+<span class="fc" id="L64">        }</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (count &gt;= THRESHOLD) {</span>
+<span class="fc" id="L66">            counter.increment();</span>
+<span class="fc" id="L67">            log.warn(</span>
+                    &quot;Suspicious agent activity: client {} had {} scope or validation errors within {} s&quot;,
+<span class="fc" id="L69">                    printable(clientId),</span>
+<span class="fc" id="L70">                    count,</span>
+<span class="fc" id="L71">                    WINDOW.toSeconds());</span>
+        }
+<span class="fc" id="L73">    }</span>
+
+    /** Client ids come from registration requests: never let one forge a log line. */
+    static String printable(String value) {
+<span class="fc" id="L77">        String clean = value.replaceAll(&quot;[^\\x20-\\x7E]&quot;, &quot;?&quot;);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        return clean.length() &gt; 128 ? clean.substring(0, 128) : clean;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

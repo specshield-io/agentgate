@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Scopes.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.clients</a> &gt; <span class="el_source">Scopes.java</span></div><h1>Scopes.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.clients;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The scopes a client can be granted, with the plain-English text the consent screen shows. There is deliberately no
+ * scope to approve, close or delete: only a human supervisor in the portal decides (AGENTS.md, section 2).
+ */
+public final class Scopes {
+
+    public static final String READ = &quot;tickets:read&quot;;
+    public static final String WRITE = &quot;tickets:write&quot;;
+    public static final String ASSIGN = &quot;tickets:assign&quot;;
+<span class="fc" id="L17">    public static final Set&lt;String&gt; ALL = Set.of(READ, WRITE, ASSIGN);</span>
+
+    /** In the order the consent screen lists them. */
+<span class="fc" id="L20">    public static final Map&lt;String, String&gt; DESCRIPTIONS = descriptions();</span>
+
+    private Scopes() {}
+
+    private static Map&lt;String, String&gt; descriptions() {
+<span class="fc" id="L25">        Map&lt;String, String&gt; d = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L26">        d.put(READ, &quot;See your company's tickets, comments and technicians.&quot;);</span>
+<span class="fc" id="L27">        d.put(WRITE, &quot;Create tickets, add comments, start work and ask a supervisor to approve completion.&quot;);</span>
+<span class="fc" id="L28">        d.put(ASSIGN, &quot;Assign technicians to tickets.&quot;);</span>
+<span class="fc" id="L29">        return Collections.unmodifiableMap(d);</span>
+    }
+
+    public static String describe(String scope) {
+<span class="fc" id="L33">        return DESCRIPTIONS.getOrDefault(scope, scope);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

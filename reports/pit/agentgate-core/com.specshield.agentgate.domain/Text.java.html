@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="Content-Type" content="text/html;charset=UTF-8">
+    <link rel="stylesheet" type="text/css" href="../style.css">
+</head>
+<body>
+
+
+<h1>Text.java</h1>
+
+<table class="src">
+
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_1'/>
+1
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_1'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>package com.specshield.agentgate.domain;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_2'/>
+2
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_2'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_3'/>
+3
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_3'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.util.regex.Pattern;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_4'/>
+4
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_4'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_5'/>
+5
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_5'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>/** Validation for text fields. Messages name the field and the limit, never the (untrusted) value. */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_6'/>
+6
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_6'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>final class Text {</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_7'/>
+7
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_7'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_8'/>
+8
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_8'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    /** A link: a scheme URL or a bare www. address. Counted, never echoed. */</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_9'/>
+9
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_9'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    private static final Pattern LINK = Pattern.compile(&#34;(?i)(?:\\b[a-z][a-z0-9+.-]{1,15}://|\\bwww\\.)\\S+&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_10'/>
+10
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_10'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='uncovered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_11'/>
+11
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_11'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='uncovered'><pre><span  class=''>    private Text() {}</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_12'/>
+12
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_12'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_13'/>
+13
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_13'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    /** At most {@code max} links: text stuffed with links is a spam and phishing vector for agents and people alike. */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_14'/>
+14
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_14'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    static String maxLinks(String value, String field, int max) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_15'/>
+15
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_15'>3</a>
+<span>
+1. maxLinks : negated conditional &rarr; KILLED<br/>
+2. maxLinks : negated conditional &rarr; KILLED<br/>
+3. maxLinks : changed conditional boundary &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (value != null &#38;&#38; LINK.matcher(value).results().count() &#62; max) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_16'/>
+16
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_16'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            throw new InvalidInputException(field + &#34; must contain at most &#34; + max + &#34; links&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_17'/>
+17
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_17'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_18'/>
+18
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_18'>1</a>
+<span>
+1. maxLinks : replaced return value with &#34;&#34; for com/specshield/agentgate/domain/Text::maxLinks &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return value;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_19'/>
+19
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_19'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_20'/>
+20
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_20'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_21'/>
+21
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_21'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    /** Strips surrounding whitespace and checks the length of what remains. */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_22'/>
+22
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_22'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    static String required(String value, String field, int min, int max) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_23'/>
+23
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_23'>1</a>
+<span>
+1. required : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (value == null) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_24'/>
+24
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_24'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            throw new InvalidInputException(field + &#34; is required&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_25'/>
+25
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_25'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_26'/>
+26
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_26'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        String stripped = value.strip();</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_27'/>
+27
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_27'>4</a>
+<span>
+1. required : changed conditional boundary &rarr; KILLED<br/>
+2. required : changed conditional boundary &rarr; KILLED<br/>
+3. required : negated conditional &rarr; KILLED<br/>
+4. required : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (stripped.length() &#60; min || stripped.length() &#62; max) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_28'/>
+28
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_28'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            throw new InvalidInputException(field + &#34; must be &#34; + min + &#34; to &#34; + max + &#34; characters&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_29'/>
+29
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_29'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_30'/>
+30
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_30'>1</a>
+<span>
+1. required : replaced return value with &#34;&#34; for com/specshield/agentgate/domain/Text::required &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return stripped;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_31'/>
+31
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_31'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_32'/>
+32
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_32'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_33'/>
+33
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_33'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    /** Like {@link #required} but blank is allowed (stored as empty). */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_34'/>
+34
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_34'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    static String optional(String value, String field, int max) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_35'/>
+35
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_35'>1</a>
+<span>
+1. optional : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (value == null) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_36'/>
+36
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_36'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            return &#34;&#34;;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_37'/>
+37
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_37'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_38'/>
+38
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_38'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        String stripped = value.strip();</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_39'/>
+39
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_39'>2</a>
+<span>
+1. optional : negated conditional &rarr; KILLED<br/>
+2. optional : changed conditional boundary &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (stripped.length() &#62; max) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_40'/>
+40
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_40'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            throw new InvalidInputException(field + &#34; must be at most &#34; + max + &#34; characters&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_41'/>
+41
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_41'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_42'/>
+42
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_42'>1</a>
+<span>
+1. optional : replaced return value with &#34;&#34; for com/specshield/agentgate/domain/Text::optional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return stripped;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_43'/>
+43
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_43'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@7481c0ac_44'/>
+44
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_44'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>}</span></pre></td></tr>
+
+
+
+<tr><td></td><td></td><td><h2>Mutations</h2></td></tr>
+
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@7481c0ac_15'>15</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_15'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>maxLinks<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:ticketInvariants()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>maxLinks<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:descriptionLinkLimit()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>3.<span><b>3</b><br/><b>Location : </b>maxLinks<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:descriptionLinkLimit()]</span></span> changed conditional boundary &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@7481c0ac_18'>18</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_18'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>maxLinks<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:descriptionLinkLimit()]</span></span> replaced return value with &#34;&#34; for com/specshield/agentgate/domain/Text::maxLinks &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@7481c0ac_23'>23</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_23'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>required<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:directoryRecords()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@7481c0ac_27'>27</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_27'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>required<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:ticketFieldLimits()]</span></span> changed conditional boundary &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>required<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:descriptionLinkLimit()]</span></span> changed conditional boundary &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>3.<span><b>3</b><br/><b>Location : </b>required<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:directoryRecords()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>4.<span><b>4</b><br/><b>Location : </b>required<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:directoryRecords()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@7481c0ac_30'>30</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_30'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>required<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:directoryRecords()]</span></span> replaced return value with &#34;&#34; for com/specshield/agentgate/domain/Text::required &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@7481c0ac_35'>35</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_35'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>optional<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:approvalInvariants()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@7481c0ac_39'>39</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_39'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>optional<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:approvalInvariants()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>optional<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:ticketFieldLimits()]</span></span> changed conditional boundary &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@7481c0ac_42'>42</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@7481c0ac_42'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>optional<br/><b>Killed by : </b>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:descriptionLinkLimit()]</span></span> replaced return value with &#34;&#34; for com/specshield/agentgate/domain/Text::optional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+
+</table>
+
+
+<h2>Active mutators</h2>
+<ul>
+<li class='mutator'>CONDITIONALS_BOUNDARY</li>
+<li class='mutator'>EMPTY_RETURNS</li>
+<li class='mutator'>FALSE_RETURNS</li>
+<li class='mutator'>INCREMENTS</li>
+<li class='mutator'>INVERT_NEGS</li>
+<li class='mutator'>MATH</li>
+<li class='mutator'>NEGATE_CONDITIONALS</li>
+<li class='mutator'>NULL_RETURNS</li>
+<li class='mutator'>PRIMITIVE_RETURNS</li>
+<li class='mutator'>TRUE_RETURNS</li>
+<li class='mutator'>VOID_METHOD_CALLS</li>
+
+</ul>
+
+<h2>Tests examined</h2>
+<ul>
+<li>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:directoryRecords()] (3 ms)</li><li>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:ticketInvariants()] (1 ms)</li><li>com.specshield.agentgate.domain.AssignmentCheckTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.AssignmentCheckTest]/[method:region()] (1 ms)</li><li>com.specshield.agentgate.domain.TicketPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketPolicyTest]/[method:requesterSeesOwn()] (0 ms)</li><li>com.specshield.agentgate.domain.TicketPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketPolicyTest]/[method:staffSeesOwnTenant()] (0 ms)</li><li>com.specshield.agentgate.domain.TicketWorkflowTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketWorkflowTest]/[method:technicianFromOtherTenant()] (2 ms)</li><li>com.specshield.agentgate.domain.TicketPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketPolicyTest]/[method:otherRules()] (0 ms)</li><li>com.specshield.agentgate.domain.TicketPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketPolicyTest]/[method:cancelRules()] (0 ms)</li><li>com.specshield.agentgate.domain.AssignmentCheckTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.AssignmentCheckTest]/[method:textCannotInject()] (0 ms)</li><li>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:descriptionLinkLimit()] (4 ms)</li><li>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:ticketFieldLimits()] (3 ms)</li><li>com.specshield.agentgate.domain.CommentAndReadPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.CommentAndReadPolicyTest]/[test-template:finalTicketsTakeNoComments(com.specshield.agentgate.domain.TicketStatus)]/[test-template-invocation:#2] (1 ms)</li><li>com.specshield.agentgate.domain.TicketWorkflowTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketWorkflowTest]/[method:auditHasNoUserText()] (0 ms)</li><li>com.specshield.agentgate.domain.TicketWorkflowTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketWorkflowTest]/[method:policyChecked()] (1 ms)</li><li>com.specshield.agentgate.domain.TicketWorkflowTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketWorkflowTest]/[method:auditEventPerMutation()] (1 ms)</li><li>com.specshield.agentgate.domain.CommentAndReadPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.CommentAndReadPolicyTest]/[method:commentAudited()] (3 ms)</li><li>com.specshield.agentgate.domain.TicketPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketPolicyTest]/[method:onlyHumanSupervisorDecides()] (0 ms)</li><li>com.specshield.agentgate.domain.TicketPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketPolicyTest]/[test-template:agentNeverDecides(com.specshield.agentgate.domain.Role)]/[test-template-invocation:#2] (0 ms)</li><li>com.specshield.agentgate.domain.TicketPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketPolicyTest]/[test-template:agentNeverDecides(com.specshield.agentgate.domain.Role)]/[test-template-invocation:#3] (0 ms)</li><li>com.specshield.agentgate.domain.TicketWorkflowTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketWorkflowTest]/[method:agentCannotDecide()] (0 ms)</li><li>com.specshield.agentgate.domain.CommentAndReadPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.CommentAndReadPolicyTest]/[method:commentRules()] (7 ms)</li><li>com.specshield.agentgate.domain.TicketPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketPolicyTest]/[test-template:agentNeverDecides(com.specshield.agentgate.domain.Role)]/[test-template-invocation:#1] (1 ms)</li><li>com.specshield.agentgate.domain.AssignmentCheckTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.AssignmentCheckTest]/[method:warnings()] (6 ms)</li><li>com.specshield.agentgate.domain.TicketWorkflowTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketWorkflowTest]/[method:decisionPreconditions()] (1 ms)</li><li>com.specshield.agentgate.domain.TicketWorkflowTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.TicketWorkflowTest]/[method:everyValidTransitionIsAudited()] (0 ms)</li><li>com.specshield.agentgate.domain.CommentAndReadPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.CommentAndReadPolicyTest]/[test-template:finalTicketsTakeNoComments(com.specshield.agentgate.domain.TicketStatus)]/[test-template-invocation:#1] (8 ms)</li><li>com.specshield.agentgate.domain.CommentAndReadPolicyTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.CommentAndReadPolicyTest]/[method:decideTwice()] (12 ms)</li><li>com.specshield.agentgate.domain.AssignmentCheckTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.AssignmentCheckTest]/[method:requiredSkills()] (27 ms)</li><li>com.specshield.agentgate.domain.TicketWorkflowPropertiesTest.[engine:jqwik]/[class:com.specshield.agentgate.domain.TicketWorkflowPropertiesTest]/[property:neverClosedWithoutHumanSupervisorApproval(java.util.List)] (570 ms)</li><li>com.specshield.agentgate.domain.DomainValuesTest.[engine:junit-jupiter]/[class:com.specshield.agentgate.domain.DomainValuesTest]/[method:approvalInvariants()] (1 ms)</li>
+</ul>
+
+<br/>
+
+Report generated by <a href='https://pitest.org'>PIT</a> 1.30.2 <a href='https://github.com/sponsors/hcoles'>support</a>
+
+</body>
+</html>

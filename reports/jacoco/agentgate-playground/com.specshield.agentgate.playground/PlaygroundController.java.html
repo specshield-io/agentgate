@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlaygroundController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-playground</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.playground</a> &gt; <span class="el_source">PlaygroundController.java</span></div><h1>PlaygroundController.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.playground;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+/**
+ * The public playground API (no sign-in; Turnstile and limits instead). {@code POST /runs} answers problem+json when a
+ * gate refuses, otherwise a {@code text/event-stream} of {@link TraceEvent}s that always ends with {@code done}.
+ */
+@Tag(name = &quot;Playground&quot;)
+@RestController
+@RequestMapping(&quot;/api/v1/playground&quot;)
+class PlaygroundController {
+
+    private final PlaygroundProperties properties;
+    private final PlaygroundService service;
+
+<span class="nc" id="L33">    PlaygroundController(PlaygroundProperties properties, PlaygroundService service) {</span>
+<span class="nc" id="L34">        this.properties = properties;</span>
+<span class="nc" id="L35">        this.service = service;</span>
+<span class="nc" id="L36">    }</span>
+
+<span class="nc" id="L38">    record TaskView(int id, String label, String prompt, String expected) {}</span>
+
+<span class="nc" id="L40">    record PlaygroundInfo(</span>
+            boolean enabled,
+            boolean resting,
+            String model,
+            String turnstileSiteKey,
+            List&lt;TaskView&gt; tasks,
+            int maxTextLength,
+            int runsPerHour,
+            int runsPerDay,
+            String recordedRunUrl,
+            String note) {}
+
+<span class="nc" id="L52">    record RunRequest(Integer taskId, String text, String turnstileToken) {}</span>
+
+    @Operation(
+            summary = &quot;The playground's tasks, limits and Turnstile site key&quot;,
+            description = &quot;Public. No authentication needed.&quot;)
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    PlaygroundInfo info() {
+<span class="nc" id="L59">        return new PlaygroundInfo(</span>
+<span class="nc" id="L60">                properties.enabled(),</span>
+<span class="nc bnc" id="L61" title="All 4 branches missed.">                properties.enabled() &amp;&amp; service.resting(),</span>
+<span class="nc" id="L62">                properties.model(),</span>
+<span class="nc" id="L63">                properties.turnstile().siteKey(),</span>
+<span class="nc" id="L64">                CannedTasks.ALL.stream()</span>
+<span class="nc" id="L65">                        .map(t -&gt; new TaskView(t.id(), t.label(), t.prompt(), t.expected()))</span>
+<span class="nc" id="L66">                        .toList(),</span>
+                PlaygroundProperties.MAX_TEXT_LENGTH,
+<span class="nc" id="L68">                properties.limits().runsPerHour(),</span>
+<span class="nc" id="L69">                properties.limits().runsPerDay(),</span>
+<span class="nc" id="L70">                properties.recordedRunUrl().toString(),</span>
+                &quot;Synthetic demo data only (tenant demo-public, reset every hour). Never enter real customer data.&quot;);
+    }
+
+    @Operation(summary = &quot;Run a task with Claude and stream the trace (Server-Sent Events)&quot;, description = &quot;&quot;&quot;
+                    Public: a Cloudflare Turnstile token instead of a sign-in. One of `taskId` (1 to 5) or `text` (at                     most 300 characters). Refusals before the stream opens are problem+json: 400 (invalid task,                     `verification-failed`), 429 (`too-many-requests`: 5 runs an hour and 20 a day per visitor, or                     busy; `playground-resting`: the daily budget is spent, until 00:00 UTC) and 503. Otherwise a                     `text/event-stream` of `run`, `text`, `tool_use`, `tool_result`, `fallback`, `refusal` and                     `error` events that always ends with `done` (usage and an estimated cost). Synthetic demo data                     only (tenant demo-public).&quot;&quot;&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The run's trace&quot;,
+            content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE, schema = @Schema(type = &quot;string&quot;)))
+    @PostMapping(path = &quot;/runs&quot;, consumes = MediaType.APPLICATION_JSON_VALUE)
+    SseEmitter run(@RequestBody RunRequest body, HttpServletRequest request) {
+<span class="nc" id="L82">        PlaygroundService.Admitted admitted =</span>
+<span class="nc" id="L83">                service.admit(body.taskId(), body.text(), body.turnstileToken(), request.getRemoteAddr());</span>
+        // A little longer than the run's own deadline, which ends the stream with a friendly error first.
+<span class="nc" id="L85">        SseEmitter emitter =</span>
+<span class="nc" id="L86">                new SseEmitter(properties.timeout().plus(Duration.ofSeconds(15)).toMillis());</span>
+<span class="nc" id="L87">        AtomicBoolean gone = new AtomicBoolean();</span>
+<span class="nc" id="L88">        emitter.onCompletion(() -&gt; gone.set(true));</span>
+<span class="nc" id="L89">        emitter.onTimeout(() -&gt; gone.set(true));</span>
+<span class="nc" id="L90">        emitter.onError(e -&gt; gone.set(true));</span>
+<span class="nc" id="L91">        Thread.ofVirtual().name(&quot;playground-run&quot;).start(() -&gt; {</span>
+            try {
+<span class="nc" id="L93">                service.run(admitted, event -&gt; {</span>
+<span class="nc bnc" id="L94" title="All 2 branches missed.">                    if (gone.get()) {</span>
+<span class="nc" id="L95">                        return;</span>
+                    }
+                    try {
+<span class="nc" id="L98">                        emitter.send(SseEmitter.event().name(event.event()).data(event, MediaType.APPLICATION_JSON));</span>
+<span class="nc" id="L99">                    } catch (IOException | IllegalStateException e) {</span>
+                        // The visitor left; the run still finishes and its cost is still booked.
+<span class="nc" id="L101">                        gone.set(true);</span>
+<span class="nc" id="L102">                    }</span>
+<span class="nc" id="L103">                });</span>
+<span class="nc" id="L104">                emitter.complete();</span>
+<span class="nc" id="L105">            } catch (RuntimeException e) {</span>
+<span class="nc" id="L106">                emitter.completeWithError(e);</span>
+<span class="nc" id="L107">            }</span>
+<span class="nc" id="L108">        });</span>
+<span class="nc" id="L109">        return emitter;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

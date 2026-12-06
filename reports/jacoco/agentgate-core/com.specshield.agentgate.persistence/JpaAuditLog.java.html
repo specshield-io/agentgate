@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JpaAuditLog.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.persistence</a> &gt; <span class="el_source">JpaAuditLog.java</span></div><h1>JpaAuditLog.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.persistence;
+
+import com.specshield.agentgate.application.AuditLog;
+import com.specshield.agentgate.application.PageQuery;
+import com.specshield.agentgate.application.PageResult;
+import com.specshield.agentgate.domain.ActorType;
+import com.specshield.agentgate.domain.AuditEvent;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+@Component
+class JpaAuditLog implements AuditLog {
+
+    private final AuditEventRepository events;
+    private final JdbcClient jdbc;
+
+<span class="fc" id="L22">    JpaAuditLog(AuditEventRepository events, JdbcClient jdbc) {</span>
+<span class="fc" id="L23">        this.events = events;</span>
+<span class="fc" id="L24">        this.jdbc = jdbc;</span>
+<span class="fc" id="L25">    }</span>
+
+    @Override
+    public PageResult&lt;AuditEvent&gt; search(UUID tenantId, UUID ticketId, ActorType actorType, PageQuery page) {
+<span class="fc" id="L29">        SqlFilter where = filter(tenantId, ticketId, actorType);</span>
+<span class="fc" id="L30">        long total = jdbc.sql(&quot;SELECT count(*) FROM audit_events&quot; + where.where())</span>
+<span class="fc" id="L31">                .params(where.params())</span>
+<span class="fc" id="L32">                .query(Long.class)</span>
+<span class="fc" id="L33">                .single();</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        List&lt;AuditEvent&gt; items = total == 0 ? List.of() : newest(tenantId, where, page.size(), page.offset());</span>
+<span class="fc" id="L35">        return new PageResult&lt;&gt;(items, page.page(), page.size(), total);</span>
+    }
+
+    @Override
+    public List&lt;AuditEvent&gt; export(UUID tenantId, UUID ticketId, ActorType actorType, int limit) {
+<span class="fc" id="L40">        return newest(tenantId, filter(tenantId, ticketId, actorType), limit, 0);</span>
+    }
+
+    private static SqlFilter filter(UUID tenantId, UUID ticketId, ActorType actorType) {
+<span class="fc" id="L44">        return new SqlFilter(tenantId)</span>
+<span class="fc" id="L45">                .and(&quot;ticket_id = :ticketId&quot;, &quot;ticketId&quot;, ticketId)</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">                .and(&quot;actor_type = :actorType&quot;, &quot;actorType&quot;, actorType == null ? null : actorType.name());</span>
+    }
+
+    private List&lt;AuditEvent&gt; newest(UUID tenantId, SqlFilter where, int limit, long offset) {
+<span class="fc" id="L50">        List&lt;Long&gt; ids = jdbc.sql(</span>
+<span class="fc" id="L51">                        &quot;SELECT id FROM audit_events&quot; + where.where() + &quot; ORDER BY id DESC LIMIT :limit OFFSET :offset&quot;)</span>
+<span class="fc" id="L52">                .params(where.params())</span>
+<span class="fc" id="L53">                .param(&quot;limit&quot;, limit)</span>
+<span class="fc" id="L54">                .param(&quot;offset&quot;, offset)</span>
+<span class="fc" id="L55">                .query(Long.class)</span>
+<span class="fc" id="L56">                .list();</span>
+<span class="pc bpc" id="L57" title="1 of 2 branches missed.">        Map&lt;Long, AuditEvent&gt; byId = ids.isEmpty()</span>
+<span class="nc" id="L58">                ? Map.of()</span>
+<span class="fc" id="L59">                : events.findByTenantIdAndIdIn(tenantId, ids).stream()</span>
+<span class="fc" id="L60">                        .collect(Collectors.toMap(AuditEventEntity::id, AuditEventEntity::toDomain));</span>
+<span class="fc" id="L61">        return ids.stream().map(byId::get).filter(Objects::nonNull).toList();</span>
+    }
+
+    @Override
+    public void append(AuditEvent event) {
+<span class="fc" id="L66">        events.save(new AuditEventEntity(event));</span>
+<span class="fc" id="L67">    }</span>
+
+    @Override
+    public List&lt;AuditEvent&gt; forTicket(UUID tenantId, UUID ticketId) {
+<span class="fc" id="L71">        return events.findByTenantIdAndTicketIdOrderByIdAsc(tenantId, ticketId).stream()</span>
+<span class="fc" id="L72">                .map(AuditEventEntity::toDomain)</span>
+<span class="fc" id="L73">                .toList();</span>
+    }
+
+    @Override
+    public List&lt;AuditEvent&gt; list(UUID tenantId) {
+<span class="fc" id="L78">        return events.findByTenantIdOrderByIdAsc(tenantId).stream()</span>
+<span class="fc" id="L79">                .map(AuditEventEntity::toDomain)</span>
+<span class="fc" id="L80">                .toList();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TicketService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.application</a> &gt; <span class="el_source">TicketService.java</span></div><h1>TicketService.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.application;
+
+import com.specshield.agentgate.domain.Actor;
+import com.specshield.agentgate.domain.Approval;
+import com.specshield.agentgate.domain.AuditAction;
+import com.specshield.agentgate.domain.AuditEvent;
+import com.specshield.agentgate.domain.Comment;
+import com.specshield.agentgate.domain.CommentAdded;
+import com.specshield.agentgate.domain.NewTicket;
+import com.specshield.agentgate.domain.NotPermittedException;
+import com.specshield.agentgate.domain.Technician;
+import com.specshield.agentgate.domain.Ticket;
+import com.specshield.agentgate.domain.TicketChange;
+import com.specshield.agentgate.domain.TicketNumber;
+import com.specshield.agentgate.domain.TicketPolicy;
+import com.specshield.agentgate.domain.TicketStatus;
+import com.specshield.agentgate.domain.TicketWorkflow;
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Ticket use cases for people (REST) and agents (MCP) alike. Every command loads the ticket within the caller's tenant,
+ * applies {@link TicketWorkflow} and stores the ticket, any approval and the audit event in one transaction.
+ *
+ * &lt;p&gt;Commands take an optional {@code expectedVersion}: when given and the ticket has moved on, the command fails with
+ * {@link StaleVersionException} and changes nothing.
+ *
+ * &lt;p&gt;Deciding approvals is deliberately not here: it lives in {@link ApprovalService}, which agent-facing code must
+ * never call.
+ */
+@Service
+public class TicketService {
+
+    /** Upper bound for one CSV export. */
+    public static final int MAX_EXPORT_ROWS = 10_000;
+
+    private final TicketStore tickets;
+    private final ApprovalStore approvals;
+    private final CommentStore comments;
+    private final AuditLog audit;
+    private final Directory directory;
+    private final Clock clock;
+
+    public TicketService(
+            TicketStore tickets,
+            ApprovalStore approvals,
+            CommentStore comments,
+            AuditLog audit,
+            Directory directory,
+<span class="fc" id="L53">            Clock clock) {</span>
+<span class="fc" id="L54">        this.tickets = tickets;</span>
+<span class="fc" id="L55">        this.approvals = approvals;</span>
+<span class="fc" id="L56">        this.comments = comments;</span>
+<span class="fc" id="L57">        this.audit = audit;</span>
+<span class="fc" id="L58">        this.directory = directory;</span>
+<span class="fc" id="L59">        this.clock = clock;</span>
+<span class="fc" id="L60">    }</span>
+
+    @Transactional
+    public Ticket create(Actor actor, NewTicket input) {
+<span class="fc" id="L64">        TicketNumber number = tickets.nextNumber(actor.tenantId());</span>
+<span class="fc" id="L65">        return apply(TicketWorkflow.create(</span>
+<span class="fc" id="L66">                UUID.randomUUID(), number, input, actor, clock.instant(), CorrelationIds.current()));</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Ticket get(Actor actor, UUID ticketId) {
+<span class="fc" id="L71">        return visible(actor, ticketId);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Ticket get(Actor actor, TicketNumber number) {
+<span class="fc" id="L76">        return tickets.findByNumber(actor.tenantId(), number)</span>
+<span class="fc" id="L77">                .filter(t -&gt; TicketPolicy.canView(actor, t))</span>
+<span class="pc" id="L78">                .orElseThrow(() -&gt; new NotFoundException(&quot;ticket&quot;));</span>
+    }
+
+    /** The tickets of the caller's tenant that the caller may see. */
+    @Transactional(readOnly = true)
+    public List&lt;Ticket&gt; list(Actor actor) {
+<span class="fc" id="L84">        return tickets.list(actor.tenantId()).stream()</span>
+<span class="fc" id="L85">                .filter(t -&gt; TicketPolicy.canView(actor, t))</span>
+<span class="fc" id="L86">                .toList();</span>
+    }
+
+    /** A page of the tickets the caller may see that match the filter. Requesters see only their own. */
+    @Transactional(readOnly = true)
+    public PageResult&lt;Ticket&gt; search(Actor actor, TicketFilter filter, PageQuery page) {
+<span class="fc" id="L92">        return tickets.search(actor.tenantId(), filter, ownTicketsOnly(actor), page);</span>
+    }
+
+    /** Every matching ticket of the tenant, up to {@value #MAX_EXPORT_ROWS}. Staff and supervisors only. */
+    @Transactional(readOnly = true)
+    public List&lt;Ticket&gt; export(Actor actor, TicketFilter filter) {
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        if (!TicketPolicy.canExport(actor)) {</span>
+<span class="fc" id="L99">            throw new NotPermittedException(&quot;export tickets&quot;);</span>
+        }
+<span class="fc" id="L101">        return tickets.export(actor.tenantId(), filter, MAX_EXPORT_ROWS);</span>
+    }
+
+    @Transactional
+    public Ticket assign(Actor actor, UUID ticketId, UUID technicianId, Long expectedVersion) {
+<span class="fc" id="L106">        Ticket ticket = current(actor, ticketId, expectedVersion);</span>
+<span class="fc" id="L107">        Technician technician = directory</span>
+<span class="fc" id="L108">                .technician(actor.tenantId(), technicianId)</span>
+<span class="fc" id="L109">                .orElseThrow(() -&gt; new NotFoundException(&quot;technician&quot;));</span>
+<span class="fc" id="L110">        return apply(TicketWorkflow.assign(ticket, technician, actor, clock.instant(), CorrelationIds.current()));</span>
+    }
+
+    @Transactional
+    public Ticket start(Actor actor, UUID ticketId, Long expectedVersion) {
+<span class="fc" id="L115">        Ticket ticket = current(actor, ticketId, expectedVersion);</span>
+<span class="fc" id="L116">        return apply(TicketWorkflow.start(ticket, actor, clock.instant(), CorrelationIds.current()));</span>
+    }
+
+    /** Creates a PENDING approval for a human supervisor. The ticket is not closed. */
+    @Transactional
+    public Approval requestCompletion(Actor actor, UUID ticketId, String note, Long expectedVersion) {
+<span class="fc" id="L122">        Ticket ticket = current(actor, ticketId, expectedVersion);</span>
+<span class="fc" id="L123">        TicketChange change = TicketWorkflow.requestCompletion(</span>
+<span class="fc" id="L124">                ticket, UUID.randomUUID(), note, actor, clock.instant(), CorrelationIds.current());</span>
+<span class="fc" id="L125">        apply(change);</span>
+<span class="fc" id="L126">        return approvals.save(change.approval().orElseThrow());</span>
+    }
+
+    @Transactional
+    public Ticket cancel(Actor actor, UUID ticketId, String reason, Long expectedVersion) {
+<span class="fc" id="L131">        Ticket ticket = current(actor, ticketId, expectedVersion);</span>
+<span class="fc" id="L132">        return apply(TicketWorkflow.cancel(ticket, reason, actor, clock.instant(), CorrelationIds.current()));</span>
+    }
+
+    @Transactional
+    public Comment comment(Actor actor, UUID ticketId, String body) {
+<span class="fc" id="L137">        Ticket ticket = visible(actor, ticketId);</span>
+<span class="fc" id="L138">        CommentAdded added = TicketWorkflow.comment(</span>
+<span class="fc" id="L139">                ticket, UUID.randomUUID(), body, actor, clock.instant(), CorrelationIds.current());</span>
+<span class="fc" id="L140">        Comment saved = comments.save(added.comment());</span>
+<span class="fc" id="L141">        audit.append(added.audit());</span>
+<span class="fc" id="L142">        return saved;</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;Comment&gt; comments(Actor actor, UUID ticketId) {
+<span class="fc" id="L147">        Ticket ticket = visible(actor, ticketId);</span>
+<span class="fc" id="L148">        return comments.listForTicket(actor.tenantId(), ticket.id());</span>
+    }
+
+    // Overloads without a version check. Transactional themselves: a call through `this` bypasses the proxy.
+
+    @Transactional
+    public Ticket assign(Actor actor, UUID ticketId, UUID technicianId) {
+<span class="fc" id="L155">        return assign(actor, ticketId, technicianId, null);</span>
+    }
+
+    @Transactional
+    public Ticket start(Actor actor, UUID ticketId) {
+<span class="fc" id="L160">        return start(actor, ticketId, null);</span>
+    }
+
+    @Transactional
+    public Approval requestCompletion(Actor actor, UUID ticketId, String note) {
+<span class="fc" id="L165">        return requestCompletion(actor, ticketId, note, null);</span>
+    }
+
+    @Transactional
+    public Ticket cancel(Actor actor, UUID ticketId, String reason) {
+<span class="fc" id="L170">        return cancel(actor, ticketId, reason, null);</span>
+    }
+
+    static UUID ownTicketsOnly(Actor actor) {
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        return actor.role().worksTickets() ? null : actor.userId();</span>
+    }
+
+    /**
+     * The ticket's status history, oldest first: every audited step that changed its status or assignment (comments are
+     * not steps). Visible to whoever may see the ticket; unlike the audit trail it has no user ids or correlation ids.
+     */
+    @Transactional(readOnly = true)
+    public List&lt;StatusChange&gt; history(Actor actor, UUID ticketId) {
+<span class="fc" id="L183">        Ticket ticket = visible(actor, ticketId);</span>
+<span class="fc" id="L184">        return audit.forTicket(actor.tenantId(), ticket.id()).stream()</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">                .filter(e -&gt; e.action() != AuditAction.COMMENT_ADDED)</span>
+<span class="fc" id="L186">                .sorted(java.util.Comparator.comparing(AuditEvent::at))</span>
+<span class="fc" id="L187">                .map(e -&gt; new StatusChange(</span>
+<span class="fc" id="L188">                        e.at(), e.action(), statusIn(e.after()), e.actor().type()))</span>
+<span class="pc bpc" id="L189" title="1 of 2 branches missed.">                .filter(c -&gt; c.status() != null)</span>
+<span class="fc" id="L190">                .toList();</span>
+    }
+
+    /** The tenant's technicians, for people (and agents acting for them) who assign work. */
+    @Transactional(readOnly = true)
+    public List&lt;Technician&gt; technicians(Actor actor) {
+<span class="fc bfc" id="L196" title="All 2 branches covered.">        if (!TicketPolicy.canSeeTechnicians(actor)) {</span>
+<span class="fc" id="L197">            throw new NotPermittedException(&quot;only staff and supervisors see technicians&quot;);</span>
+        }
+<span class="fc" id="L199">        return directory.technicians(actor.tenantId());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Technician technician(Actor actor, UUID technicianId) {
+<span class="fc bfc" id="L204" title="All 2 branches covered.">        if (!TicketPolicy.canSeeTechnicians(actor)) {</span>
+<span class="fc" id="L205">            throw new NotPermittedException(&quot;only staff and supervisors see technicians&quot;);</span>
+        }
+<span class="fc" id="L207">        return directory</span>
+<span class="fc" id="L208">                .technician(actor.tenantId(), technicianId)</span>
+<span class="fc" id="L209">                .orElseThrow(() -&gt; new NotFoundException(&quot;technician&quot;));</span>
+    }
+
+<span class="fc" id="L212">    private static final java.util.regex.Pattern STATUS = java.util.regex.Pattern.compile(&quot;status=([A-Z_]+)&quot;);</span>
+
+    private static TicketStatus statusIn(String summary) {
+<span class="pc bpc" id="L215" title="1 of 2 branches missed.">        java.util.regex.Matcher m = STATUS.matcher(summary == null ? &quot;&quot; : summary);</span>
+<span class="pc bpc" id="L216" title="1 of 2 branches missed.">        if (!m.find()) {</span>
+<span class="nc" id="L217">            return null;</span>
+        }
+        try {
+<span class="fc" id="L220">            return TicketStatus.valueOf(m.group(1));</span>
+<span class="nc" id="L221">        } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L222">            return null;</span>
+        }
+    }
+
+    private Ticket current(Actor actor, UUID ticketId, Long expectedVersion) {
+<span class="fc" id="L227">        Ticket ticket = visible(actor, ticketId);</span>
+<span class="fc bfc" id="L228" title="All 4 branches covered.">        if (expectedVersion != null &amp;&amp; expectedVersion != ticket.version()) {</span>
+<span class="fc" id="L229">            throw new StaleVersionException();</span>
+        }
+<span class="fc" id="L231">        return ticket;</span>
+    }
+
+    private Ticket visible(Actor actor, UUID ticketId) {
+<span class="fc" id="L235">        return tickets.find(actor.tenantId(), ticketId)</span>
+<span class="fc" id="L236">                .filter(t -&gt; TicketPolicy.canView(actor, t))</span>
+<span class="fc" id="L237">                .orElseThrow(() -&gt; new NotFoundException(&quot;ticket&quot;));</span>
+    }
+
+    private Ticket apply(TicketChange change) {
+<span class="fc" id="L241">        Ticket saved = tickets.save(change.ticket());</span>
+<span class="fc" id="L242">        audit.append(change.audit());</span>
+<span class="fc" id="L243">        return saved;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PublicAddressGuard.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.clients</a> &gt; <span class="el_source">PublicAddressGuard.java</span></div><h1>PublicAddressGuard.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.clients;
+
+import java.net.Inet4Address;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+
+/**
+ * SSRF guard for metadata document fetches: only addresses on the public internet. Refuses loopback, private (RFC 1918,
+ * IPv6 unique local), link-local, carrier-grade NAT, multicast, unspecified, benchmarking and reserved ranges, and IPv4
+ * addresses embedded in IPv6.
+ */
+final class PublicAddressGuard {
+
+    private PublicAddressGuard() {}
+
+    static boolean isPublic(InetAddress address) {
+<span class="fc bfc" id="L17" title="All 2 branches covered.">        if (address.isAnyLocalAddress()</span>
+<span class="fc bfc" id="L18" title="All 2 branches covered.">                || address.isLoopbackAddress()</span>
+<span class="fc bfc" id="L19" title="All 2 branches covered.">                || address.isLinkLocalAddress()</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">                || address.isSiteLocalAddress()</span>
+<span class="fc bfc" id="L21" title="All 2 branches covered.">                || address.isMulticastAddress()) {</span>
+<span class="fc" id="L22">            return false;</span>
+        }
+<span class="fc" id="L24">        byte[] b = address.getAddress();</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        if (address instanceof Inet4Address) {</span>
+<span class="fc" id="L26">            return isPublicV4(b);</span>
+        }
+<span class="pc bpc" id="L28" title="1 of 2 branches missed.">        if (address instanceof Inet6Address) {</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">            if ((b[0] &amp; 0xFE) == 0xFC) { // fc00::/7 unique local</span>
+<span class="fc" id="L30">                return false;</span>
+            }
+<span class="pc bpc" id="L32" title="3 of 8 branches missed.">            if ((b[0] &amp; 0xFF) == 0x20 &amp;&amp; (b[1] &amp; 0xFF) == 0x01 &amp;&amp; (b[2] &amp; 0xFF) == 0x0D &amp;&amp; (b[3] &amp; 0xFF) == 0xB8) {</span>
+<span class="fc" id="L33">                return false; // 2001:db8::/32 documentation</span>
+            }
+<span class="fc" id="L35">            boolean v4Embedded = true; // ::ffff:a.b.c.d (mapped) and ::a.b.c.d (compatible)</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">            for (int i = 0; i &lt; 10; i++) {</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">                v4Embedded &amp;= b[i] == 0;</span>
+            }
+<span class="pc bpc" id="L39" title="6 of 10 branches missed.">            if (v4Embedded &amp;&amp; ((b[10] == 0 &amp;&amp; b[11] == 0) || (b[10] == (byte) 0xFF &amp;&amp; b[11] == (byte) 0xFF))) {</span>
+<span class="fc" id="L40">                return isPublicV4(new byte[] {b[12], b[13], b[14], b[15]});</span>
+            }
+<span class="fc" id="L42">            return true;</span>
+        }
+<span class="nc" id="L44">        return false;</span>
+    }
+
+    private static boolean isPublicV4(byte[] b) {
+<span class="fc" id="L48">        int a0 = b[0] &amp; 0xFF;</span>
+<span class="fc" id="L49">        int a1 = b[1] &amp; 0xFF;</span>
+<span class="pc bpc" id="L50" title="15 of 40 branches missed.">        return !(a0 == 0 // 0.0.0.0/8</span>
+                || a0 == 10
+                || a0 == 127
+                || (a0 == 100 &amp;&amp; a1 &gt;= 64 &amp;&amp; a1 &lt;= 127) // 100.64.0.0/10 CGNAT
+                || (a0 == 169 &amp;&amp; a1 == 254)
+                || (a0 == 172 &amp;&amp; a1 &gt;= 16 &amp;&amp; a1 &lt;= 31)
+                || (a0 == 192 &amp;&amp; a1 == 168)
+                || (a0 == 192 &amp;&amp; a1 == 0 &amp;&amp; (b[2] &amp; 0xFF) == 0) // 192.0.0.0/24
+                || (a0 == 198 &amp;&amp; (a1 == 18 || a1 == 19)) // benchmarking
+                || a0 &gt;= 224); // multicast, reserved, broadcast
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

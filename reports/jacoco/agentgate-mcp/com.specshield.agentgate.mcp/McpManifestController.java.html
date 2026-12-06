@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>McpManifestController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-mcp</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.mcp</a> &gt; <span class="el_source">McpManifestController.java</span></div><h1>McpManifestController.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.mcp;
+
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
+import io.modelcontextprotocol.spec.McpSchema;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * {@code GET /mcp-manifest}: the SHA-256 of every tool this server offers, public, so an MCP client can pin them and
+ * notice when a tool's name, description or schema changes after it was approved (rug-pull protection). The client
+ * hashes the tools from {@code tools/list} the same way ({@link ToolManifest#CANONICAL_FORM}) and compares.
+ * {@code matches_lock} says whether the running tools are the ones pinned in the build's {@code tool-manifest.lock}.
+ */
+@RestController
+@Tag(name = &quot;MCP&quot;)
+public class McpManifestController {
+
+    public static final String PATH = &quot;/mcp-manifest&quot;;
+
+    private final Map&lt;String, Object&gt; manifest;
+
+    public McpManifestController(
+            @Qualifier(&quot;agentGateTools&quot;) List&lt;McpStatelessServerFeatures.SyncToolSpecification&gt; tools,
+            @Value(&quot;${spring.ai.mcp.server.name:agentgate}&quot;) String serverName,
+<span class="fc" id="L35">            @Value(&quot;${spring.ai.mcp.server.version:unknown}&quot;) String serverVersion) {</span>
+<span class="fc" id="L36">        List&lt;McpSchema.Tool&gt; defined = tools.stream()</span>
+<span class="fc" id="L37">                .map(McpStatelessServerFeatures.SyncToolSpecification::tool)</span>
+<span class="fc" id="L38">                .toList();</span>
+<span class="fc" id="L39">        String sha256 = ToolManifest.sha256(defined);</span>
+<span class="fc" id="L40">        Map&lt;String, Object&gt; body = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L41">        body.put(&quot;server&quot;, Map.of(&quot;name&quot;, serverName, &quot;version&quot;, serverVersion));</span>
+<span class="fc" id="L42">        body.put(&quot;algorithm&quot;, &quot;SHA-256&quot;);</span>
+<span class="fc" id="L43">        body.put(&quot;canonical_form&quot;, ToolManifest.CANONICAL_FORM);</span>
+<span class="fc" id="L44">        body.put(&quot;manifest_sha256&quot;, sha256);</span>
+<span class="fc" id="L45">        body.put(&quot;matches_lock&quot;, sha256.equals(ToolManifest.lockedSha256()));</span>
+<span class="fc" id="L46">        body.put(</span>
+                &quot;tools&quot;,
+<span class="fc" id="L48">                defined.stream()</span>
+<span class="fc" id="L49">                        .sorted(java.util.Comparator.comparing(McpSchema.Tool::name))</span>
+<span class="fc" id="L50">                        .map(t -&gt; Map.of(&quot;name&quot;, t.name(), &quot;sha256&quot;, ToolManifest.toolSha256(t)))</span>
+<span class="fc" id="L51">                        .toList());</span>
+<span class="fc" id="L52">        this.manifest = Map.copyOf(body);</span>
+<span class="fc" id="L53">    }</span>
+
+    @GetMapping(path = PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(
+            summary = &quot;SHA-256 of every MCP tool, to pin them (rug-pull protection)&quot;,
+            description = &quot;Public. No authentication needed. Recompute the hashes from tools/list as canonical_form&quot;
+                    + &quot; describes and compare.&quot;)
+    ResponseEntity&lt;Map&lt;String, Object&gt;&gt; manifest() {
+<span class="nc" id="L61">        return ResponseEntity.ok().cacheControl(CacheControl.noCache()).body(new LinkedHashMap&lt;&gt;(orderedManifest()));</span>
+    }
+
+    private Map&lt;String, Object&gt; orderedManifest() {
+<span class="nc" id="L65">        Map&lt;String, Object&gt; ordered = new LinkedHashMap&lt;&gt;();</span>
+        for (String key :
+<span class="nc bnc" id="L67" title="All 2 branches missed.">                List.of(&quot;server&quot;, &quot;algorithm&quot;, &quot;canonical_form&quot;, &quot;manifest_sha256&quot;, &quot;matches_lock&quot;, &quot;tools&quot;)) {</span>
+<span class="nc" id="L68">            ordered.put(key, manifest.get(key));</span>
+<span class="nc" id="L69">        }</span>
+<span class="nc" id="L70">        return ordered;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

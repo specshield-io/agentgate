@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CommentEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-core</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.persistence</a> &gt; <span class="el_source">CommentEntity.java</span></div><h1>CommentEntity.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.persistence;
+
+import com.specshield.agentgate.domain.ActorType;
+import com.specshield.agentgate.domain.Comment;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.UUID;
+import org.hibernate.annotations.Immutable;
+
+/** Comments are never edited. */
+@Entity
+@Immutable
+@Table(name = &quot;comments&quot;)
+class CommentEntity {
+
+    @Id
+    private UUID id;
+
+    @Column(name = &quot;tenant_id&quot;)
+    private UUID tenantId;
+
+    @Column(name = &quot;ticket_id&quot;)
+    private UUID ticketId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;author_type&quot;)
+    private ActorType authorType;
+
+    @Column(name = &quot;author_user_id&quot;)
+    private UUID authorUserId;
+
+    @Column(name = &quot;author_client_id&quot;)
+    private String authorClientId;
+
+    private String body;
+
+    @Column(name = &quot;created_at&quot;)
+    private Instant createdAt;
+
+<span class="fc" id="L45">    protected CommentEntity() {}</span>
+
+<span class="fc" id="L47">    CommentEntity(Comment comment) {</span>
+<span class="fc" id="L48">        this.id = comment.id();</span>
+<span class="fc" id="L49">        this.tenantId = comment.tenantId();</span>
+<span class="fc" id="L50">        this.ticketId = comment.ticketId();</span>
+<span class="fc" id="L51">        this.authorType = comment.author().type();</span>
+<span class="fc" id="L52">        this.authorUserId = comment.author().userId();</span>
+<span class="fc" id="L53">        this.authorClientId = comment.author().clientId();</span>
+<span class="fc" id="L54">        this.body = comment.body();</span>
+<span class="fc" id="L55">        this.createdAt = comment.createdAt();</span>
+<span class="fc" id="L56">    }</span>
+
+    Comment toDomain() {
+<span class="fc" id="L59">        return new Comment(</span>
+<span class="fc" id="L60">                id, tenantId, ticketId, ActorColumns.of(authorType, authorUserId, authorClientId), body, createdAt);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

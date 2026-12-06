@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ResourceIndicators.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-server</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.auth.tokens</a> &gt; <span class="el_source">ResourceIndicators.java</span></div><h1>ResourceIndicators.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.auth.tokens;
+
+import com.specshield.agentgate.auth.clients.ClientPolicy;
+import java.util.Map;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
+
+/**
+ * RFC 8707 resource indicators. Every authorization and token request must name exactly one resource the client is
+ * allowed to get tokens for; the access token's audience is that resource. Requests without one, with several, or for
+ * any other resource fail with {@code invalid_target}.
+ */
+public final class ResourceIndicators {
+
+    public static final String PARAMETER = &quot;resource&quot;;
+    public static final String INVALID_TARGET = &quot;invalid_target&quot;;
+    static final String SPEC = &quot;https://www.rfc-editor.org/rfc/rfc8707#section-2&quot;;
+
+    private ResourceIndicators() {}
+
+    /** The single resource in the request parameters; null when absent. Several values are refused. */
+    public static String single(Map&lt;String, Object&gt; parameters) {
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        Object value = parameters == null ? null : parameters.get(PARAMETER);</span>
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L25">            return null;</span>
+        }
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        if (value instanceof String s) {</span>
+<span class="fc" id="L28">            return s;</span>
+        }
+<span class="pc bpc" id="L30" title="1 of 4 branches missed.">        if (value instanceof String[] values &amp;&amp; values.length == 1) {</span>
+<span class="fc" id="L31">            return values[0];</span>
+        }
+<span class="fc" id="L33">        throw new InvalidTargetException(&quot;Exactly one resource parameter is supported.&quot;);</span>
+    }
+
+    /** The resource, required, and allowed for the client. */
+    public static String required(Map&lt;String, Object&gt; parameters, RegisteredClient client) {
+<span class="fc" id="L38">        String resource = single(parameters);</span>
+<span class="fc bfc" id="L39" title="All 4 branches covered.">        if (resource == null || resource.isBlank()) {</span>
+<span class="fc" id="L40">            throw new InvalidTargetException(&quot;The resource parameter (RFC 8707) is required.&quot;);</span>
+        }
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (!ClientPolicy.allowedResources(client).contains(resource)) {</span>
+<span class="fc" id="L43">            throw new InvalidTargetException(&quot;This client may not request tokens for that resource.&quot;);</span>
+        }
+<span class="fc" id="L45">        return resource;</span>
+    }
+
+    public static OAuth2Error error(String description) {
+<span class="fc" id="L49">        return new OAuth2Error(INVALID_TARGET, description, SPEC);</span>
+    }
+
+    public static final class InvalidTargetException extends RuntimeException {
+        InvalidTargetException(String message) {
+<span class="fc" id="L54">            super(message);</span>
+<span class="fc" id="L55">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

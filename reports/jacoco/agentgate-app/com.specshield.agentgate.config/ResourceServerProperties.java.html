@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ResourceServerProperties.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-app</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.config</a> &gt; <span class="el_source">ResourceServerProperties.java</span></div><h1>ResourceServerProperties.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.config;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * Where AgentGate is reachable and who may call {@code /mcp} from a browser ({@code agentgate.security.*}).
+ *
+ * @param publicUrl the URL clients use, without a trailing slash, e.g. https://agentgate.labs.specshield.example. The
+ *     two protected resources are {@code publicUrl + /mcp} and {@code publicUrl + /api}; tokens must name one of them
+ *     as their audience.
+ * @param allowedOrigins browser origins allowed on {@code /mcp} besides the public URL itself (e.g. MCP Inspector)
+ */
+@ConfigurationProperties(&quot;agentgate.security&quot;)
+public record ResourceServerProperties(String publicUrl, List&lt;String&gt; allowedOrigins) {
+
+<span class="fc" id="L20">    public ResourceServerProperties {</span>
+<span class="pc bpc" id="L21" title="2 of 4 branches missed.">        publicUrl = publicUrl == null || publicUrl.isBlank() ? &quot;http://127.0.0.1:8080&quot; : publicUrl.strip();</span>
+<span class="pc bpc" id="L22" title="1 of 2 branches missed.">        while (publicUrl.endsWith(&quot;/&quot;)) {</span>
+<span class="nc" id="L23">            publicUrl = publicUrl.substring(0, publicUrl.length() - 1);</span>
+        }
+<span class="pc bpc" id="L25" title="1 of 2 branches missed.">        allowedOrigins = allowedOrigins == null ? List.of() : List.copyOf(allowedOrigins);</span>
+<span class="fc" id="L26">    }</span>
+
+    public String mcpResource() {
+<span class="fc" id="L29">        return publicUrl + SecurityConfig.MCP_ENDPOINT;</span>
+    }
+
+    public String apiResource() {
+<span class="fc" id="L33">        return publicUrl + &quot;/api&quot;;</span>
+    }
+
+    /** RFC 9728 metadata of the MCP resource, the URL the 401 challenge on /mcp points to. */
+    public String mcpMetadataUrl() {
+<span class="fc" id="L38">        return publicUrl + SecurityConfig.WELL_KNOWN;</span>
+    }
+
+    public String apiMetadataUrl() {
+<span class="fc" id="L42">        return publicUrl + SecurityConfig.WELL_KNOWN + &quot;/api&quot;;</span>
+    }
+
+    /** The public URL's origin plus the configured ones, normalised (lower case, no default port, no slash). */
+    public Set&lt;String&gt; originAllowlist() {
+<span class="fc" id="L47">        Set&lt;String&gt; origins = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc" id="L48">        McpOriginFilter.normalise(publicUrl).ifPresent(origins::add);</span>
+<span class="fc" id="L49">        allowedOrigins.stream()</span>
+<span class="fc" id="L50">                .map(o -&gt; o.strip().toLowerCase(Locale.ROOT))</span>
+<span class="fc" id="L51">                .map(McpOriginFilter::normalise)</span>
+<span class="fc" id="L52">                .flatMap(java.util.Optional::stream)</span>
+<span class="fc" id="L53">                .forEach(origins::add);</span>
+<span class="fc" id="L54">        return Set.copyOf(origins);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
