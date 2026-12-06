@@ -24,8 +24,9 @@ abstract class PersistenceTestSupport {
     void freshDemoData() {
         // TRUNCATE is not blocked by the row-level append-only trigger; it is how the demo reset will clear data too.
         // Not shedlock: ShedLock remembers the lock rows it has inserted.
-        jdbc.sql("TRUNCATE idempotency_keys, comments, audit_events, approvals, tickets, ticket_counters, technicians,"
-                        + " users, tenants")
+        jdbc.sql(
+                        "TRUNCATE agent_audit, feature_flags, idempotency_keys, comments, audit_events, approvals, tickets, ticket_counters, technicians,"
+                                + " users, tenants")
                 .update();
         demoData.seedIfEmpty();
     }

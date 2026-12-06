@@ -49,7 +49,9 @@ class OpenApiDocIT {
                         "/api/v1/approvals",
                         "/api/v1/approvals/{id}/approve",
                         "/api/v1/approvals/{id}/reject",
-                        "/api/v1/audit");
+                        "/api/v1/audit",
+                        "/api/v1/settings/agent-access",
+                        "/mcp-manifest");
         // The caller comes from the token: no operation documents an "actor" parameter.
         assertThat(document).doesNotContain("\"name\" : \"actor\"");
         assertThat(document).contains("application/problem+json").contains("\"url\" : \"/\"");

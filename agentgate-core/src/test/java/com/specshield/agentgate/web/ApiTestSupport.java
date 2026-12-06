@@ -62,8 +62,9 @@ abstract class ApiTestSupport {
     @BeforeEach
     void freshDemoData() {
         RestAssured.port = port;
-        jdbc.sql("TRUNCATE idempotency_keys, comments, audit_events, approvals, tickets, ticket_counters, technicians,"
-                        + " users, tenants")
+        jdbc.sql(
+                        "TRUNCATE agent_audit, feature_flags, idempotency_keys, comments, audit_events, approvals, tickets, ticket_counters, technicians,"
+                                + " users, tenants")
                 .update();
         demoData.seedIfEmpty();
     }

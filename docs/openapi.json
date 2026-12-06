@@ -14,6 +14,78 @@
     "description" : "This deployment"
   } ],
   "paths" : {
+    "/api/v1/settings/agent-access" : {
+      "get" : {
+        "tags" : [ "Settings" ],
+        "summary" : "Whether AI agents may act for this company (supervisors)",
+        "operationId" : "getAgentAccess",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgentAccessResponse"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "put" : {
+        "tags" : [ "Settings" ],
+        "summary" : "Switch AI agent access on or off (human supervisors); takes effect within one second",
+        "operationId" : "changeAgentAccess",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AgentAccessRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgentAccessResponse"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
     "/api/v1/tickets" : {
       "get" : {
         "tags" : [ "Tickets" ],
@@ -534,6 +606,37 @@
         } ]
       }
     },
+    "/mcp-manifest" : {
+      "get" : {
+        "tags" : [ "MCP" ],
+        "summary" : "SHA-256 of every MCP tool, to pin them (rug-pull protection)",
+        "description" : "Public. No authentication needed. Recompute the hashes from tools/list as canonical_form describes and compare.",
+        "operationId" : "manifest",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tickets/{id}" : {
       "get" : {
         "tags" : [ "Tickets" ],
@@ -779,6 +882,31 @@
   },
   "components" : {
     "schemas" : {
+      "AgentAccessRequest" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled" ]
+      },
+      "AgentAccessResponse" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "updatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "updatedBy" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        }
+      },
       "CreateTicketRequest" : {
         "type" : "object",
         "properties" : {

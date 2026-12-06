@@ -1,10 +1,10 @@
 # AgentGate MCP tool manifest lock. Generated; do not edit by hand.
 # SHA-256 of the canonical JSON of each tool's name, description, inputSchema and outputSchema.
 # Regenerate after an intended tool change (AGENTS.md, section 5) and commit it in the same PR.
-sha256=8ef95076ae0d1a92fd9304aa00febca6f9cb664c4cb8a44a46bed927a692fa45
-tool=add_comment
-tool=assign_technician
-tool=create_ticket
-tool=get_ticket
-tool=request_completion_approval
-tool=search_tickets
+sha256=ddcc6126b35672fefa3174aac7358f4f6e97996d939a6e4e96a82a4e50ea9d8e
+tool=add_comment sha256=3687cc70ed12e49abeb7a299072fd791441e410875d6df6845c65ce5c77c646c
+tool=assign_technician sha256=f65ef1fa17272de80507639258a8ff0febac26423983a89076f142339adc5ff8
+tool=create_ticket sha256=d788e9603b3ebc92b660d003e9feb8a7e621c5e18dc96499f616b63f6422c613
+tool=get_ticket sha256=6160857dd3c080843a4a1224ec0c7e34bf56c80172dfb9737f72eeddd0e02f19
+tool=request_completion_approval sha256=f202cce13411478ff5e56c8eb3c24aae6c8c6f516e95b4ed815839f885423e03
+tool=search_tickets sha256=9eac01c498c12d31c17db236e6fd41ee587e28083afc64742f91670a4e91fec4

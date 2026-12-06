@@ -33,13 +33,16 @@ public record Ticket(
     public static final int TITLE_MAX = 120;
     public static final int DESCRIPTION_MAX = 4_000;
     public static final int SITE_ADDRESS_MAX = 200;
+    /** Most links (URLs) a description may contain. */
+    public static final int DESCRIPTION_MAX_LINKS = 20;
 
     public Ticket {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(tenantId, "tenantId");
         Objects.requireNonNull(number, "number");
         title = Text.required(title, "title", TITLE_MIN, TITLE_MAX);
-        description = Text.optional(description, "description", DESCRIPTION_MAX);
+        description = Text.maxLinks(
+                Text.optional(description, "description", DESCRIPTION_MAX), "description", DESCRIPTION_MAX_LINKS);
         Objects.requireNonNull(priority, "priority");
         siteAddress = Text.required(siteAddress, "siteAddress", 1, SITE_ADDRESS_MAX);
         Objects.requireNonNull(requesterId, "requesterId");

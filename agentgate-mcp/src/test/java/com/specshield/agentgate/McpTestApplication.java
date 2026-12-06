@@ -12,6 +12,12 @@ import org.springframework.context.annotation.Bean;
 @SpringBootApplication
 public class McpTestApplication {
 
+    /** Metrics without the actuator: the anomaly counter registers here. */
+    @Bean
+    io.micrometer.core.instrument.simple.SimpleMeterRegistry meterRegistry() {
+        return new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+    }
+
     /** No HTTP caller in these tests; the context passed to each tool carries it. */
     @Bean
     CallerSource callerSource() {

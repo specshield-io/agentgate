@@ -6,12 +6,15 @@ import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
 import com.specshield.agentgate.McpTestApplication;
 import com.specshield.agentgate.PostgresContainerConfig;
+import com.specshield.agentgate.application.AgentAccessService;
 import com.specshield.agentgate.application.AuditLog;
 import com.specshield.agentgate.application.Caller;
 import com.specshield.agentgate.application.DemoData;
+import com.specshield.agentgate.domain.Actor;
 import com.specshield.agentgate.domain.ActorType;
 import com.specshield.agentgate.domain.AuditAction;
 import com.specshield.agentgate.domain.AuditEvent;
+import com.specshield.agentgate.domain.Role;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.HashMap;
@@ -27,6 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Every tool against PostgreSQL with the demo data, called the way the transport calls it. */
@@ -36,7 +40,11 @@ import tools.jackson.databind.json.JsonMapper;
             "agentgate.demo.seed-on-startup=true",
             "agentgate.jobs.enabled=false",
             "spring.ai.mcp.server.protocol=stateless",
-            "spring.ai.mcp.server.annotation-scanner.enabled=false"
+            "spring.ai.mcp.server.annotation-scanner.enabled=false",
+            // These tests make many calls as one caller; the limits themselves are tested in AgentRateLimiterTest
+            // and, with the defaults, in agentgate-app's AgentGuardrailsIT.
+            "agentgate.mcp.calls-per-minute=10000",
+            "agentgate.mcp.writes-per-minute=10000"
         })
 @Import(PostgresContainerConfig.class)
 class McpToolsIT {
@@ -59,6 +67,12 @@ class McpToolsIT {
 
     @Autowired
     AuditLog audit;
+
+    @Autowired
+    AgentAccessService agentAccess;
+
+    @Autowired
+    JdbcClient jdbc;
 
     @Autowired
     JsonMapper json;
@@ -183,8 +197,17 @@ class McpToolsIT {
         assertThat((List<?>) asRequester.get("technicians")).isEmpty();
         assertThat((List<Map<String, Object>>) asRequester.get("comments"))
                 .singleElement()
-                .satisfies(
-                        c -> assertThat(c).containsEntry("author_type", "AGENT").containsEntry("body", "Still slow."));
+                .satisfies(c -> assertThat(c)
+                        .containsEntry("comment_index", 0)
+                        .containsEntry("author_type", "AGENT")
+                        .doesNotContainKey("body"));
+        assertThat((List<Map<String, Object>>) asRequester.get("untrusted_content"))
+                .extracting(u -> u.get("source") + "=" + u.get("text"))
+                .containsExactly(
+                        "ticket_title=Kitchen sink draining slowly",
+                        "ticket_description=Synthetic request.",
+                        "ticket_site_address=100 North Example Avenue",
+                        "comment=Still slow.");
         assertThat((List<Map<String, Object>>) asRequester.get("status_history"))
                 .singleElement()
                 .satisfies(s -> assertThat(s).containsEntry("status", "NEW").containsEntry("actor_type", "AGENT"));
@@ -344,6 +367,38 @@ class McpToolsIT {
         assertThat(structured(call("get_ticket", human, args("ticket_number", number)))
                         .get("created_by_type"))
                 .isEqualTo("AGENT");
+    }
+
+    @Test
+    @DisplayName("kill switch off: every tool answers disabled at once; on: they work again; each call is audited")
+    void killSwitchAndAudit() {
+        Actor supervisor = Actor.human(BLUEWATER, DemoData.supervisor(BLUEWATER), Role.SUPERVISOR);
+        long before = auditRows(BLUEWATER);
+        agentAccess.change(supervisor, false);
+        try {
+            for (String tool : byName().keySet()) {
+                McpSchema.CallToolResult result = call(tool, staff(BLUEWATER, ALL), Map.of());
+                assertThat(result.isError()).isTrue();
+                assertThat(text(result)).startsWith("disabled:");
+            }
+        } finally {
+            agentAccess.change(supervisor, true);
+        }
+        assertThat(call("search_tickets", staff(BLUEWATER, ALL), Map.of()).isError())
+                .isFalse();
+        assertThat(auditRows(BLUEWATER)).isEqualTo(before + 7);
+        assertThat(jdbc.sql("SELECT result_status FROM agent_audit WHERE tenant_id = ? ORDER BY id DESC LIMIT 2")
+                        .param(BLUEWATER)
+                        .query(String.class)
+                        .list())
+                .containsExactly("ok", "disabled");
+    }
+
+    long auditRows(UUID tenant) {
+        return jdbc.sql("SELECT count(*) FROM agent_audit WHERE tenant_id = ?")
+                .param(tenant)
+                .query(Long.class)
+                .single();
     }
 
     @Test

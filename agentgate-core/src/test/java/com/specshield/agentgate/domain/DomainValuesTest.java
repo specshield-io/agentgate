@@ -56,6 +56,20 @@ class DomainValuesTest {
     }
 
     @Test
+    @DisplayName("a description may contain at most 20 links; the message never echoes them")
+    void descriptionLinkLimit() {
+        String twenty = "see https://example.invalid/a ".repeat(19) + "www.example.invalid";
+        assertThat(create("Valid title", twenty, "x").description()).contains("www.example.invalid");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> create("Valid title", twenty + " ftp://example.invalid/x", "x"))
+                .withMessage("description must contain at most 20 links");
+        // Words that merely look like links are not counted.
+        assertThat(create("Valid title", "https:// alone, www alone, e.g. ".repeat(30), "x")
+                        .description())
+                .isNotBlank();
+    }
+
+    @Test
     @DisplayName("a ticket past NEW must have a technician, and versions are not negative")
     void ticketInvariants() {
         Ticket ticket = newTicket(requesterA);

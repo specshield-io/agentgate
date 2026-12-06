@@ -76,6 +76,16 @@ public final class TicketPolicy {
                 && actor.tenantId().equals(approval.tenantId());
     }
 
+    /** Whether AI agents may act for this tenant (the kill switch): read by supervisors. */
+    public static boolean canReadAgentAccess(Actor actor) {
+        return actor.role() == Role.SUPERVISOR;
+    }
+
+    /** Switching agent access on or off: a HUMAN SUPERVISOR only. An agent can never change what agents may do. */
+    public static boolean canChangeAgentAccess(Actor actor) {
+        return actor.isHuman() && actor.role() == Role.SUPERVISOR;
+    }
+
     private static boolean sameTenant(Actor actor, Ticket ticket) {
         return actor.tenantId().equals(ticket.tenantId());
     }

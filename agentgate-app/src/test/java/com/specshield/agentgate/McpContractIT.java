@@ -40,7 +40,10 @@ import tools.jackson.databind.json.JsonMapper;
  * The MCP contract (AG-M01 to AG-M08, AG-M12), with the MCP Java SDK client over Streamable HTTP against the running
  * application, authenticated by test-issued JWTs for the {@code /mcp} resource. The demo data is seeded at startup.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        // Many calls by one client and user: the default limits are tested in AgentGuardrailsIT.
+        properties = {"agentgate.mcp.calls-per-minute=10000", "agentgate.mcp.writes-per-minute=10000"})
 @Import(PostgresContainerConfig.class)
 class McpContractIT {
 
@@ -194,7 +197,12 @@ class McpContractIT {
                     .isGreaterThan(5);
             List<String> tenantATitles =
                     jdbc.queryForList("SELECT title FROM tickets WHERE tenant_id = ?", String.class, A);
-            assertThat(tickets).allSatisfy(t -> assertThat(tenantATitles).contains((String) t.get("title")));
+            List<Map<String, Object>> titles =
+                    (List<Map<String, Object>>) structured(result).get("untrusted_content");
+            assertThat(titles)
+                    .hasSize(5)
+                    .allSatisfy(t ->
+                            assertThat(tenantATitles).contains(((String) t.get("text")).replace("[truncated]", "")));
             var errors = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
                     .getSchema(json.valueToTree(tool.outputSchema()))
                     .validate(json.valueToTree(result.structuredContent()));
