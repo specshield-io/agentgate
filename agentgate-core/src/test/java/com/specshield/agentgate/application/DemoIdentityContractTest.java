@@ -29,5 +29,9 @@ class DemoIdentityContractTest {
                 .isEqualTo(UUID.fromString("763ccdae-bb46-394a-ab3c-3679477ffa74"));
         assertThat(DemoData.supervisor(DemoData.TENANT_BLUEWATER))
                 .isEqualTo(UUID.fromString("ef33e0d7-82e1-3edb-b4a2-fa8342554cd9"));
+        // The playground's tenant and the user its tokens act for. The tenant id is also written into migration V5.
+        assertThat(DemoData.TENANT_DEMO_PUBLIC).isEqualTo(UUID.fromString("28f7ab9d-f3f8-34c1-bf85-9c079c80df82"));
+        assertThat(DemoData.staff(DemoData.TENANT_DEMO_PUBLIC))
+                .isEqualTo(UUID.fromString("219d4042-b699-3b0c-babb-9694b1c4c78b"));
     }
 }

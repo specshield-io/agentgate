@@ -5,14 +5,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * One TRUNCATE over every data table, in the caller's transaction. The append-only triggers guard rows against UPDATE
- * and DELETE; TRUNCATE of the whole data set is the nightly demo reset, the one deliberate exception (ADR 0007).
+ * The demo resets, in the caller's transaction, through the SECURITY DEFINER functions of migration V5. The append-only
+ * triggers still guard every audit row against UPDATE and DELETE; the two exceptions are a TRUNCATE of the whole data
+ * set (nightly, ADR 0007) and DELETE of the playground's tenant only (hourly, ADR 0008).
  */
 @Component
 class JdbcDemoWipe implements DemoWipe {
-
-    static final String TABLES = "agent_audit, feature_flags, idempotency_keys, comments, audit_events, approvals,"
-            + " tickets, ticket_counters, technicians, users, tenants";
 
     private final JdbcClient jdbc;
 
@@ -22,6 +20,11 @@ class JdbcDemoWipe implements DemoWipe {
 
     @Override
     public void wipeAll() {
-        jdbc.sql("TRUNCATE " + TABLES).update();
+        jdbc.sql("SELECT agentgate_wipe_demo_data()").query().singleValue();
+    }
+
+    @Override
+    public void wipePublicDemo() {
+        jdbc.sql("SELECT agentgate_reset_public_demo()").query().singleValue();
     }
 }

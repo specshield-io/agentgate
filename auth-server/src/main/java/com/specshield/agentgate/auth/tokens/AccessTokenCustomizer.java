@@ -1,5 +1,6 @@
 package com.specshield.agentgate.auth.tokens;
 
+import com.specshield.agentgate.auth.clients.ClientPolicy;
 import com.specshield.agentgate.auth.users.DemoPersonas;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +22,8 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
  *   <li>{@code kid}: the current rotating key.
  *   <li>Access tokens: {@code aud} = the requested resource (RFC 8707; for refresh, the resource of the original
  *       authorization, and a different one is refused); {@code client_id}; for a person, {@code sub} = their user id
- *       and {@code tenant_id} (the claims the resource server maps to a caller, ADR 0003).
+ *       and {@code tenant_id} (the claims the resource server maps to a caller, ADR 0003); for the playground's client
+ *       credentials, the demo-public tenant's staff user (ADR 0008).
  * </ul>
  */
 public class AccessTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext> {
@@ -52,7 +54,14 @@ public class AccessTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingC
                 .claim(CLIENT_CLAIM, context.getRegisteredClient().getClientId());
 
         Authentication principal = context.getPrincipal();
-        if (!AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType())) {
+        if (AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType())) {
+            if (ClientPolicy.PLAYGROUND.equals(context.getRegisteredClient().getClientId())) {
+                // The playground acts for the public demo tenant's staff user, never a real company (ADR 0008).
+                context.getClaims()
+                        .subject(DemoPersonas.DEMO_PUBLIC_OPERATOR.toString())
+                        .claim(TENANT_CLAIM, DemoPersonas.DEMO_PUBLIC.toString());
+            }
+        } else {
             DemoPersonas.byUsername(principal.getName())
                     .ifPresent(p -> context.getClaims()
                             .subject(p.userId().toString())

@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Demo resets (B7): the nightly reset and the new hourly `demo-public` reset run as `SECURITY DEFINER` database
+  functions, so the application role needs no DELETE or TRUNCATE grant. The append-only audit triggers allow DELETE
+  of `demo-public` rows inside that reset only. The demo seed now has 3 tenants and 53 tickets.
+- The CSP allows `https://challenges.cloudflare.com` (scripts and frames) for Turnstile. The portal header links to
+  the playground for everyone.
+- Compose: `AGENTGATE_PUBLIC_URL` can be overridden, and the app passes `AGENTGATE_PLAYGROUND_ENABLED` and
+  `ANTHROPIC_API_KEY` through from your shell.
 - The portal (B6) replaces the placeholder page. `agentgate-app` builds `/portal` with Node 22.23.4 during
   `./mvnw verify` (`-Dskip.frontend` skips it); `agentgate-core` no longer holds static files. The app sends a
   Content Security Policy; unknown paths stay denied.
@@ -24,6 +31,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Agent playground (B7), [ADR 0008](docs/adr/0008-agent-playground.md):
+  - Public page `/playground`: five canned tasks or free text (300 characters at most), Cloudflare Turnstile before
+    each run, and a live trace of `mcp_tool_use` and `mcp_tool_result` blocks, the answer, tokens and an estimated
+    cost.
+  - `GET /api/v1/playground` and `POST /api/v1/playground/runs` (Server-Sent Events). The backend calls the Messages
+    API with the Anthropic Java SDK: `claude-opus-5-5`, adaptive thinking, effort low, the MCP connector
+    (`mcp-client-2025-11-20`) with a fresh 10-minute token per run, and server-side fallback. Off by default
+    (`AGENTGATE_PLAYGROUND_ENABLED`, `ANTHROPIC_API_KEY`).
+  - Limits: 5 runs an hour and 20 a day per visitor, 3 at once, and a daily budget (default US$1.00) kept in
+    `playground_spend`; over budget the API answers 429 `playground-resting` with a link to the recorded run.
+  - A third synthetic tenant, `demo-public` (13 tickets, FS-1099 a stored prompt injection), reset every hour.
+  - The playground client's tokens act as the `demo-public` staff operator; `tickets:assign` is refused.
+  - Tests AG-P01 to AG-P06 (WireMock in place of the API; no test calls it) and the manual AG-P07 smoke run
+    ([docs/playground-smoke-run.md](docs/playground-smoke-run.md)).
 - Web portal (B6), [ADR 0007](docs/adr/0007-web-portal-and-nightly-reset.md):
   - Sign-in with OpenID Connect (authorization code + PKCE, demo persona picker), tokens in memory only, RP-initiated
     sign-out. The auth server allows CORS from the portal's origins and accepts `AGENTGATE_PORTAL_REDIRECT_URIS`.

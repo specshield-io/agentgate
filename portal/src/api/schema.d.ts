@@ -132,6 +132,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/playground/runs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Run a task with Claude and stream the trace (Server-Sent Events)
+     * @description Public: a Cloudflare Turnstile token instead of a sign-in. One of `taskId` (1 to 5) or `text` (at                     most 300 characters). Refusals before the stream opens are problem+json: 400 (invalid task,                     `verification-failed`), 429 (`too-many-requests`: 5 runs an hour and 20 a day per visitor, or                     busy; `playground-resting`: the daily budget is spent, until 00:00 UTC) and 503. Otherwise a                     `text/event-stream` of `run`, `text`, `tool_use`, `tool_result`, `fallback`, `refusal` and                     `error` events that always ends with `done` (usage and an estimated cost). Synthetic demo data                     only (tenant demo-public).
+     */
+    post: operations["run"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/approvals/{id}/reject": {
     parameters: {
       query?: never;
@@ -252,6 +272,26 @@ export interface paths {
     };
     /** The company's technicians, with skills and region (staff, supervisors) */
     get: operations["technicians"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/playground": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The playground's tasks, limits and Turnstile site key
+     * @description Public. No authentication needed.
+     */
+    get: operations["info"];
     put?: never;
     post?: never;
     delete?: never;
@@ -494,6 +534,12 @@ export interface components {
       /** Format: int64 */
       version?: number;
     };
+    RunRequest: {
+      /** Format: int32 */
+      taskId?: number;
+      text?: string;
+      turnstileToken?: string;
+    };
     RejectRequest: {
       reason: string;
     };
@@ -533,6 +579,28 @@ export interface components {
       name?: string;
       skills?: string[];
       region?: string;
+    };
+    PlaygroundInfo: {
+      enabled?: boolean;
+      resting?: boolean;
+      model?: string;
+      turnstileSiteKey?: string;
+      tasks?: components["schemas"]["TaskView"][];
+      /** Format: int32 */
+      maxTextLength?: number;
+      /** Format: int32 */
+      runsPerHour?: number;
+      /** Format: int32 */
+      runsPerDay?: number;
+      recordedRunUrl?: string;
+      note?: string;
+    };
+    TaskView: {
+      /** Format: int32 */
+      id?: number;
+      label?: string;
+      prompt?: string;
+      expected?: string;
     };
     PersonResponse: {
       /** Format: uuid */
@@ -1001,6 +1069,39 @@ export interface operations {
       };
     };
   };
+  run: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RunRequest"];
+      };
+    };
+    responses: {
+      /** @description The run's trace */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/event-stream": string;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   reject: {
     parameters: {
       query?: never;
@@ -1209,6 +1310,35 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TechnicianResponse"][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  info: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlaygroundInfo"];
         };
       };
       /** @description Error */

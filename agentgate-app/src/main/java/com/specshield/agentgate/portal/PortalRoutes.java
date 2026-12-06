@@ -12,10 +12,19 @@ public class PortalRoutes {
 
     /** Client-side routes of portal/src/App.tsx. Keep in step with it and with SecurityConfig. */
     public static final String[] ROUTES = {
-        "/callback", "/signed-out", "/requests", "/board", "/approvals", "/audit", "/agent-activity"
+        "/callback", "/signed-out", "/requests", "/board", "/approvals", "/audit", "/agent-activity", "/playground"
     };
 
-    @GetMapping({"/callback", "/signed-out", "/requests", "/board", "/approvals", "/audit", "/agent-activity"})
+    @GetMapping({
+        "/callback",
+        "/signed-out",
+        "/requests",
+        "/board",
+        "/approvals",
+        "/audit",
+        "/agent-activity",
+        "/playground"
+    })
     // The array above and this list must match; PortalRoutesTest checks it.
     String portal() {
         return "forward:/index.html";

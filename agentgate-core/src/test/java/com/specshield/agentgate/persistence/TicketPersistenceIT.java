@@ -66,12 +66,12 @@ class TicketPersistenceIT extends PersistenceTestSupport {
     Directory directory;
 
     @Test
-    @DisplayName("the seed has 2 tenants, 6 users, 8 technicians and 40 tickets in every status")
+    @DisplayName("the seed has 3 tenants, 9 users, 12 technicians and 53 tickets; the two companies in every status")
     void seedShape() {
-        assertThat(count("tenants")).isEqualTo(2);
-        assertThat(count("users")).isEqualTo(6);
-        assertThat(count("technicians")).isEqualTo(8);
-        assertThat(count("tickets")).isEqualTo(40);
+        assertThat(count("tenants")).isEqualTo(3);
+        assertThat(count("users")).isEqualTo(9);
+        assertThat(count("technicians")).isEqualTo(12);
+        assertThat(count("tickets")).isEqualTo(53);
         for (UUID tenant : List.of(TENANT_CEDAR, TENANT_BLUEWATER)) {
             Map<TicketStatus, Long> byStatus =
                     tickets.list(tenant).stream().collect(Collectors.groupingBy(Ticket::status, Collectors.counting()));
@@ -83,7 +83,7 @@ class TicketPersistenceIT extends PersistenceTestSupport {
             assertThat(audit.list(tenant)).extracting(e -> e.actor().type()).contains(ActorType.HUMAN, ActorType.AGENT);
         }
         assertThat(demoData.seedIfEmpty()).as("seeding twice does nothing").isFalse();
-        assertThat(count("tickets")).isEqualTo(40);
+        assertThat(count("tickets")).isEqualTo(53);
     }
 
     @Test

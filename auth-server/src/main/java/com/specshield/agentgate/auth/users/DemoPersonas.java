@@ -15,6 +15,12 @@ public final class DemoPersonas {
     public static final UUID CEDAR = UUID.fromString("1e029237-1173-301e-bf5a-f725ba86a08a");
     public static final UUID BLUEWATER = UUID.fromString("06d202f0-6360-33a6-96cc-c951d3594cb2");
 
+    /** The public playground's tenant (agentgate-core {@code DemoData.TENANT_DEMO_PUBLIC}). It has no sign-in persona. */
+    public static final UUID DEMO_PUBLIC = UUID.fromString("28f7ab9d-f3f8-34c1-bf85-9c079c80df82");
+
+    /** The staff user of demo-public that playground tokens act for ({@code DemoData.staff(TENANT_DEMO_PUBLIC)}). */
+    public static final UUID DEMO_PUBLIC_OPERATOR = UUID.fromString("219d4042-b699-3b0c-babb-9694b1c4c78b");
+
     public record Persona(
             String username, String displayName, String role, UUID tenantId, String tenantName, UUID userId) {}
 

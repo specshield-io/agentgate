@@ -44,10 +44,12 @@ export function RequestedByBadge({ actor, people }: { actor: Actor; people: Map<
     return (
       <span
         data-testid="requested-by"
-        className="inline-flex items-center gap-1.5 rounded-md bg-fuchsia-100 px-2 py-1 text-sm font-semibold text-fuchsia-950 ring-1 ring-fuchsia-400 dark:bg-fuchsia-950 dark:text-fuchsia-100 dark:ring-fuchsia-700"
+        className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-fuchsia-100 px-2 py-1 text-sm font-semibold text-fuchsia-950 ring-1 ring-fuchsia-400 dark:bg-fuchsia-950 dark:text-fuchsia-100 dark:ring-fuchsia-700"
       >
-        <Bot aria-hidden="true" className="size-4" />
-        Requested by AI agent (client: {actor.clientId ?? "unknown"})
+        <Bot aria-hidden="true" className="size-4 shrink-0" />
+        <span className="min-w-0 wrap-anywhere">
+          Requested by AI agent (client: {actor.clientId ?? "unknown"})
+        </span>
       </span>
     );
   }
@@ -67,9 +69,10 @@ export function RequestedByBadge({ actor, people }: { actor: Actor; people: Map<
 export function ActorCell({ actor, people }: { actor: Actor; people?: Map<string, Person> }) {
   const Icon = actor.type === "AGENT" ? Bot : User;
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex max-w-full items-center gap-1.5">
       <Icon aria-hidden="true" className="size-4 shrink-0" />
-      <span>{actorLabel(actor, people)}</span>
+      {/* Generated client ids have no break points: let them wrap anywhere rather than widen the page. */}
+      <span className="min-w-0 wrap-anywhere">{actorLabel(actor, people)}</span>
     </span>
   );
 }

@@ -7,13 +7,14 @@ Synthetic data only.
 
 ## Screens
 
-| Route             | Who               | What                                                                                                                                                                       |
-| ----------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/requests`       | Requester         | "New request" form, and my tickets with status chips and history                                                                                                           |
-| `/board`          | Staff, supervisor | NEW / ASSIGNED / IN_PROGRESS / COMPLETION_REQUESTED. Drag a card, or use its "Move to" list: assign a technician (skills and region shown), start work, request completion |
-| `/approvals`      | Supervisor        | Completion requests, marked "Requested by AI agent (client: ...)" or "Requested by Staff: ...", with what changed; approve, or reject with a reason                        |
-| `/audit`          | Supervisor        | The audit trail, filtered by HUMAN or AGENT, CSV export                                                                                                                    |
-| `/agent-activity` | Supervisor        | Live feed of agent tool calls (`agent_audit`), and the kill switch for agent access (with confirmation)                                                                    |
+| Route             | Who               | What                                                                                                                                                                             |
+| ----------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/requests`       | Requester         | "New request" form, and my tickets with status chips and history                                                                                                                 |
+| `/board`          | Staff, supervisor | NEW / ASSIGNED / IN_PROGRESS / COMPLETION_REQUESTED. Drag a card, or use its "Move to" list: assign a technician (skills and region shown), start work, request completion       |
+| `/approvals`      | Supervisor        | Completion requests, marked "Requested by AI agent (client: ...)" or "Requested by Staff: ...", with what changed; approve, or reject with a reason                              |
+| `/audit`          | Supervisor        | The audit trail, filtered by HUMAN or AGENT, CSV export                                                                                                                          |
+| `/agent-activity` | Supervisor        | Live feed of agent tool calls (`agent_audit`), and the kill switch for agent access (with confirmation)                                                                          |
+| `/playground`     | Anyone (public)   | Pick a canned task or type one, pass Turnstile, and watch Claude's MCP tool calls, results, answer, tokens and estimated cost ([ADR 0008](../docs/adr/0008-agent-playground.md)) |
 
 ## Commands
 
@@ -24,7 +25,7 @@ Node 22.23.4 (npm 11). From this directory:
 | `npm ci`                             | Install the locked dependencies                                                                                                 |
 | `npm run dev`                        | Vite dev server on http://127.0.0.1:5173, proxying `/api` and `/.well-known` to `AGENTGATE_API` (default http://127.0.0.1:8080) |
 | `npm run lint` / `npm run typecheck` | ESLint + Prettier check / `tsc` strict                                                                                          |
-| `npm test`                           | Component tests (Vitest, Testing Library, MSW): AG-F01 to AG-F05                                                                |
+| `npm test`                           | Component tests (Vitest, Testing Library, MSW): AG-F01 to AG-F05, AG-P05                                                        |
 | `npm run build`                      | Production build into `dist/`                                                                                                   |
 | `npm run generate:api`               | Regenerate `src/api/schema.d.ts` from `../docs/openapi.json`                                                                    |
 | `scripts/e2e-docker.sh`              | Playwright end-to-end tests against the running compose stack, in the pinned Playwright image                                   |
