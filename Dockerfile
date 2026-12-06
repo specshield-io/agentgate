@@ -28,6 +28,7 @@ COPY agentgate-app/pom.xml agentgate-app/
 COPY auth-server/pom.xml auth-server/
 
 COPY agentgate-core/src agentgate-core/src
+COPY agentgate-mcp/src agentgate-mcp/src
 COPY agentgate-playground/src agentgate-playground/src
 COPY agentgate-app/src agentgate-app/src
 COPY auth-server/src auth-server/src

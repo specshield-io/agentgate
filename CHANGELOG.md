@@ -14,6 +14,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- MCP server (B4), [ADR 0005](docs/adr/0005-mcp-tool-surface.md):
+  - Tools `search_tickets`, `get_ticket` (comments, status history, technicians for those who assign),
+    `create_ticket` and `add_comment` (with `idempotency_key`), `assign_technician` (skill and region warnings) and
+    `request_completion_approval` (pending human review; the ticket stays open). Strict input schemas
+    (`additionalProperties: false`), output schemas, structuredContent and a text summary.
+  - Resources `agentgate://schema/ticket` and `agentgate://policies/agent-rules`; prompt `triage_new_request`.
+  - Every call: caller from the JWT as an AGENT, scope check, schema validation, then the REST API's application
+    services. Errors are `isError` results `<kind>: <message>`.
+  - `tool-manifest.lock` pins the tool names, descriptions and schemas (SHA-256).
+  - Tests AG-M01 to AG-M08 and AG-M12 over Streamable HTTP with the MCP Java SDK client. An ArchUnit call-graph rule
+    shows that no MCP code path reaches an approval decision.
+- Core: `TicketService.history` (status changes from the audit trail), `technicians`/`technician`, and
+  `AssignmentCheck` (skills inferred from the ticket text, region from the site address).
 - Authentication and authorization (B3), [ADR 0004](docs/adr/0004-oauth-resources-and-mcp-client-registration.md):
   - Authorization server: authorization code + PKCE (S256) for the portal and MCP clients, client credentials for the
     playground; RFC 8707 resource indicators required (token `aud` = the requested resource, `invalid_target`

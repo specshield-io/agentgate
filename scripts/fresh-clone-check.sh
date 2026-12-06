@@ -77,5 +77,10 @@ initialize='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVer
 server=$(curl -fsS -X POST "${app}/mcp" -H "Authorization: Bearer ${token}" -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' -d "$initialize" | jq -r .result.serverInfo.name)
 [ "$server" = "agentgate" ] || { echo "::error::MCP initialize returned server=${server}, expected agentgate"; exit 1; }
+tools_list='{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
+tools=$(curl -fsS -X POST "${app}/mcp" -H "Authorization: Bearer ${token}" -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' -H 'MCP-Protocol-Version: 2025-11-25' -d "$tools_list" \
+  | jq -r '.result.tools | length')
+[ "$tools" = "6" ] || { echo "::error::MCP tools/list returned ${tools} tools, expected 6"; exit 1; }
 
-echo "Passed: healthy in ${healthy} s; /mcp is 401 with resource_metadata; with an MCP-audience token from the auth server, MCP initialize succeeds"
+echo "Passed: healthy in ${healthy} s; /mcp is 401 with resource_metadata; with an MCP-audience token from the auth server, MCP initialize succeeds and tools/list returns the 6 tools"

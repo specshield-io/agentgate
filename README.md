@@ -10,8 +10,8 @@ anything: a human supervisor decides.
 
 ## Status
 
-Built so far: the **repository bootstrap (B0)**, **domain, tenancy and audit (B1)**, the **REST API (B2)** and
-**authentication and authorization (B3)**. What exists today:
+Built so far: the **repository bootstrap (B0)**, **domain, tenancy and audit (B1)**, the **REST API (B2)**,
+**authentication and authorization (B3)** and the **MCP server (B4)**. What exists today:
 
 | Area | State |
 |---|---|
@@ -20,13 +20,15 @@ Built so far: the **repository bootstrap (B0)**, **domain, tenancy and audit (B1
 | Build | Maven multi-module, Java 25, Spring Boot 4.1.3, `./mvnw verify` with unit, integration and architecture tests |
 | REST API | Tickets (search with full text and paging, create, assign, start, request completion, cancel, comments), approvals (human supervisors only), audit trail, CSV export; `Idempotency-Key` on creates; RFC 9457 problem+json for every error; OpenAPI at `/v3/api-docs` ([docs/openapi.json](docs/openapi.json)) |
 | Security | Deny by default; bearer JWT on `/api/**` and `/mcp`: RS256 signature, expiry, issuer and an audience of exactly that resource (no passthrough, [ADR 0004](docs/adr/0004-oauth-resources-and-mcp-client-registration.md)); scopes per endpoint; Protected Resource Metadata (RFC 9728) and `WWW-Authenticate` challenges as MCP clients expect; `Origin` allowlist on `/mcp`; caller (tenant, user, HUMAN or AGENT) from the token, role from the directory ([ADR 0003](docs/adr/0003-caller-identity-and-actor-type.md)) |
-| MCP server | Streamable HTTP at `/mcp`, stateless, server `agentgate`; **no tools, resources or prompts yet** |
+| MCP server | Streamable HTTP at `/mcp`, stateless, server `agentgate`. Six tools (`search_tickets`, `get_ticket`, `create_ticket`, `add_comment`, `assign_technician`, `request_completion_approval`) with strict input and output schemas, pinned by `tool-manifest.lock`; resources `agentgate://schema/ticket` and `agentgate://policies/agent-rules`; prompt `triage_new_request`. Every call runs as an AGENT through the REST API's services and policies; errors are `isError` results such as `insufficient_scope: ...` ([ADR 0005](docs/adr/0005-mcp-tool-surface.md)) |
 | Auth server | Spring Authorization Server: authorization code + PKCE (portal, MCP clients), client credentials (playground), RFC 8707 resource indicators, 10-minute RS256 tokens with rotating keys, rotating refresh tokens (8 h), MCP client registration by Client ID Metadata Documents or Dynamic Client Registration, consent screen, demo login with six personas |
 | Playground | Anthropic client wiring only, off by default |
 | Portal | Placeholder page only |
 
-Not built yet, in order: MCP tools (B4), guardrails (B5), the portal (B6), the playground (B7) and evals (B8). Until
-B7, the playground's client-credentials token has no user, so it can initialize MCP but gets 403 on ticket data.
+Not built yet, in order: guardrails (B5: untrusted-content envelope, rate limits, kill switch, agent audit), the portal
+(B6, where supervisors review completion requests), the playground (B7) and evals (B8). Until B7, the playground's
+client-credentials token has no user, so it can initialize MCP and list tools, but every tool call answers
+`forbidden`.
 
 ## Modules
 
@@ -87,6 +89,9 @@ curl -s -X POST http://127.0.0.1:8080/mcp -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
 ```
+
+`tools/list`, `resources/read` and `prompts/get` work with that token too. Tool calls need a token for a user of a
+tenant: they answer `forbidden: ...` otherwise.
 
 The ticket endpoints need a token for a user of a tenant (`sub`, `tenant_id`, `client_id` claims) with the audience
 `http://127.0.0.1:8080/api`: sign in through the authorization code flow (the portal client, or any MCP client for

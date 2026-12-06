@@ -36,7 +36,7 @@ spring:
         # Streamable HTTP without protocol sessions: every request stands alone, so any instance can serve it.
         protocol: stateless
         annotation-scanner:
-          # No @McpTool beans yet; the MCP tools and how they are registered arrive with B4.
+          # Tools, resources and prompts are explicit beans in agentgate-mcp (McpServerConfig), not annotations.
           enabled: false
         streamable-http:
           mcp-endpoint: /mcp
@@ -84,6 +84,9 @@ agentgate:
     public-url: ${AGENTGATE_PUBLIC_URL:http://127.0.0.1:8080}
     # Browser origins allowed on /mcp besides public-url (MCP Inspector by default). Requests without Origin pass.
     allowed-origins: ${AGENTGATE_MCP_ALLOWED_ORIGINS:http://localhost:6274,http://127.0.0.1:6274}
+  mcp:
+    # Where request_completion_approval tells agents a supervisor reviews the request (the portal, B6).
+    review-url-base: ${agentgate.security.public-url}/approvals/
   demo:
     # Seed the synthetic demo data set (2 tenants, 40 tickets) when the database is empty.
     seed-on-startup: ${AGENTGATE_DEMO_SEED:true}

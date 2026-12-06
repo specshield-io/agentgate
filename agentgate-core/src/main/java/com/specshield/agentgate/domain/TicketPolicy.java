@@ -54,6 +54,11 @@ public final class TicketPolicy {
         return actor.role().worksTickets();
     }
 
+    /** The tenant's technicians (names, skills, regions): the people who assign work, and agents acting for them. */
+    public static boolean canSeeTechnicians(Actor actor) {
+        return actor.role().worksTickets();
+    }
+
     /** The audit trail of the tenant: supervisors. */
     public static boolean canReadAudit(Actor actor) {
         return actor.role() == Role.SUPERVISOR;
