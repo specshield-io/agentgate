@@ -10,7 +10,8 @@ anything: a human supervisor decides.
 
 ## Status
 
-Built so far: the **repository bootstrap (B0)**, **domain, tenancy and audit (B1)** and the **REST API (B2)**. What exists today:
+Built so far: the **repository bootstrap (B0)**, **domain, tenancy and audit (B1)**, the **REST API (B2)** and
+**authentication and authorization (B3)**. What exists today:
 
 | Area | State |
 |---|---|
@@ -18,15 +19,14 @@ Built so far: the **repository bootstrap (B0)**, **domain, tenancy and audit (B1
 | Data | PostgreSQL 17 via Flyway; `tenant_id` on every table, tenant-scoped repositories, append-only audit ([ADR 0002](docs/adr/0002-tenant-isolation-and-append-only-audit.md)); synthetic demo seed of 2 tenants and 40 tickets |
 | Build | Maven multi-module, Java 25, Spring Boot 4.1.3, `./mvnw verify` with unit, integration and architecture tests |
 | REST API | Tickets (search with full text and paging, create, assign, start, request completion, cancel, comments), approvals (human supervisors only), audit trail, CSV export; `Idempotency-Key` on creates; RFC 9457 problem+json for every error; OpenAPI at `/v3/api-docs` ([docs/openapi.json](docs/openapi.json)) |
-| Security | Deny by default; bearer JWT (signature, expiry, issuer) on `/api/**` and `/mcp`; scopes per endpoint; caller (tenant, user, HUMAN or AGENT) from the token, role from the directory ([ADR 0003](docs/adr/0003-caller-identity-and-actor-type.md)) |
+| Security | Deny by default; bearer JWT on `/api/**` and `/mcp`: RS256 signature, expiry, issuer and an audience of exactly that resource (no passthrough, [ADR 0004](docs/adr/0004-oauth-resources-and-mcp-client-registration.md)); scopes per endpoint; Protected Resource Metadata (RFC 9728) and `WWW-Authenticate` challenges as MCP clients expect; `Origin` allowlist on `/mcp`; caller (tenant, user, HUMAN or AGENT) from the token, role from the directory ([ADR 0003](docs/adr/0003-caller-identity-and-actor-type.md)) |
 | MCP server | Streamable HTTP at `/mcp`, stateless, server `agentgate`; **no tools, resources or prompts yet** |
-| Auth server | Spring Authorization Server with one client-credentials client (`agentgate-playground`) |
+| Auth server | Spring Authorization Server: authorization code + PKCE (portal, MCP clients), client credentials (playground), RFC 8707 resource indicators, 10-minute RS256 tokens with rotating keys, rotating refresh tokens (8 h), MCP client registration by Client ID Metadata Documents or Dynamic Client Registration, consent screen, demo login with six personas |
 | Playground | Anthropic client wiring only, off by default |
 | Portal | Placeholder page only |
 
-Not built yet, in order: user sign-in with demo personas and tokens that carry `tenant_id` and `client_id`, audience-bound tokens, Protected
-Resource Metadata and the `Origin` check (B3), MCP tools (B4), guardrails (B5), the portal (B6), the playground (B7) and
-evals (B8). Until B3, the app accepts any unexpired token from its issuer: audience binding is not in place yet.
+Not built yet, in order: MCP tools (B4), guardrails (B5), the portal (B6), the playground (B7) and evals (B8). Until
+B7, the playground's client-credentials token has no user, so it can initialize MCP but gets 403 on ticket data.
 
 ## Modules
 
@@ -70,26 +70,53 @@ docker compose up --build
 |---|---|
 | http://127.0.0.1:8080/api/v1/meta | Service name, version, commit |
 | http://127.0.0.1:8080/v3/api-docs | OpenAPI document |
-| http://127.0.0.1:8080/mcp | MCP endpoint (needs a bearer token) |
+| http://127.0.0.1:8080/mcp | MCP endpoint (needs a bearer token for `http://127.0.0.1:8080/mcp`) |
+| http://127.0.0.1:8080/.well-known/oauth-protected-resource | Protected Resource Metadata of the MCP endpoint (`/api` for the REST API) |
 | http://127.0.0.1:9000/.well-known/oauth-authorization-server | Authorization server metadata |
+| http://127.0.0.1:9000/login | Demo sign-in page (personas listed there) |
 
-Get a token with the local-only playground client and initialize an MCP session:
+Get a token for the MCP resource with the local-only playground client and initialize an MCP session. The `resource`
+parameter (RFC 8707) is required; the token is only valid at that resource:
 
 ```bash
 TOKEN=$(curl -s -u agentgate-playground:local-only-playground-secret-0001 \
-  -d grant_type=client_credentials -d scope=tickets:read http://127.0.0.1:9000/oauth2/token | jq -r .access_token)
+  -d grant_type=client_credentials -d scope=tickets:read --data-urlencode resource=http://127.0.0.1:8080/mcp \
+  http://127.0.0.1:9000/oauth2/token | jq -r .access_token)
 
 curl -s -X POST http://127.0.0.1:8080/mcp -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
 ```
 
-The ticket endpoints need a token for a user of a tenant (`sub`, `tenant_id`, `client_id` claims). The authorization
-server issues such tokens from B3; until then the client-credentials token above gets 403 on `/api/v1/tickets`, and the
-ticket API is exercised by the integration tests.
+The ticket endpoints need a token for a user of a tenant (`sub`, `tenant_id`, `client_id` claims) with the audience
+`http://127.0.0.1:8080/api`: sign in through the authorization code flow (the portal client, or any MCP client for
+`/mcp`). The client-credentials token above has no user and gets 403 on ticket data.
 
-That client secret is a synthetic, local-only value; the `prod` profile requires `AGENTGATE_PLAYGROUND_CLIENT_SECRET`
-(a `{bcrypt}` hash) and has no defaults. `scripts/fresh-clone-check.sh` runs all of the above and tears the stack down.
+### Connecting an MCP client
+
+Point the client (Claude, Cursor, MCP Inspector) at `http://127.0.0.1:8080/mcp`. It gets a 401 naming the Protected
+Resource Metadata, finds the authorization server there, registers itself (Client ID Metadata Document or Dynamic
+Client Registration), and opens the sign-in page. Choose a persona, review the consent screen, and the client receives a
+10-minute token for `/mcp` only, acting as an AGENT for that persona. Browser-based clients must run on an allowed
+origin (`AGENTGATE_MCP_ALLOWED_ORIGINS`, default MCP Inspector's `http://localhost:6274`). Details and limits:
+[ADR 0004](docs/adr/0004-oauth-resources-and-mcp-client-registration.md).
+
+### Demo personas
+
+Three per tenant, all with the password shown on the login page (`demo-only-password` locally; set
+`AGENTGATE_DEMO_PASSWORD` elsewhere). They are synthetic, shared accounts.
+
+| User name | Role | Company |
+|---|---|---|
+| `cedar.requester`, `cedar.staff`, `cedar.supervisor` | requester, staff, supervisor | Cedar Ridge Home Services (demo) |
+| `bluewater.requester`, `bluewater.staff`, `bluewater.supervisor` | requester, staff, supervisor | Bluewater Facility Care (demo) |
+
+The authorization server keeps its state in memory: sign-ins, consents, dynamically registered clients and signing
+keys. Restarting it signs everyone out, and dynamically registered MCP clients register again.
+
+That client secret and the demo password are synthetic, local-only values; the `prod` profile requires
+`AGENTGATE_PLAYGROUND_CLIENT_SECRET` (a `{bcrypt}` hash), `AGENTGATE_DEMO_PASSWORD`, `AGENTGATE_AUTH_ISSUER` and
+`AGENTGATE_PUBLIC_URL`, with no defaults. `scripts/fresh-clone-check.sh` runs all of the above and tears the stack down.
 
 Use `127.0.0.1` rather than `localhost`: Compose publishes on IPv4 loopback, and `localhost` may resolve to `::1`,
 where another local process could be listening.

@@ -48,9 +48,7 @@ class AgentGateApplicationIT {
 
     @DynamicPropertySource
     static void authServerProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> TestTokens.ISSUER);
-        registry.add(
-                "spring.security.oauth2.resourceserver.jwt.jwk-set-uri", () -> authServer.baseUrl() + "/oauth2/jwks");
+        TestTokens.register(registry, authServer::baseUrl);
     }
 
     @LocalServerPort
@@ -108,13 +106,14 @@ class AgentGateApplicationIT {
     @DisplayName("an expired token, a token from another issuer and a malformed token are all 401")
     void badTokensRejected() {
         Instant past = Instant.now().minus(Duration.ofHours(2));
-        String expired = TOKENS.token(TestTokens.ISSUER, past, past.plusSeconds(600), List.of("tickets:read"));
+        List<String> api = List.of(TestTokens.API);
+        String expired = TOKENS.token(TestTokens.ISSUER, past, past.plusSeconds(600), List.of("tickets:read"), api);
         String otherIssuer = TOKENS.token(
-                "https://evil.example", Instant.now(), Instant.now().plusSeconds(600), List.of("tickets:read"));
+                "https://evil.example", Instant.now(), Instant.now().plusSeconds(600), List.of("tickets:read"), api);
         for (String token : List.of(expired, otherIssuer, "not-a-jwt")) {
             given().auth()
                     .oauth2(token)
-                    .get("/api/v1/anything")
+                    .get("/api/v1/tickets")
                     .then()
                     .statusCode(401)
                     .header("WWW-Authenticate", containsString("invalid_token"))
@@ -131,7 +130,7 @@ class AgentGateApplicationIT {
                 .contentType("application/problem+json")
                 .body("type", equalTo("urn:agentgate:problem:forbidden"));
         given().auth()
-                .oauth2(TOKENS.validToken())
+                .oauth2(TOKENS.validToken(TestTokens.API))
                 .get("/api/v1/does-not-exist")
                 .then()
                 .statusCode(404)
@@ -145,7 +144,8 @@ class AgentGateApplicationIT {
         HttpClientStreamableHttpTransport transport = HttpClientStreamableHttpTransport.builder(
                         "http://localhost:" + port)
                 .endpoint("/mcp")
-                .requestBuilder(HttpRequest.newBuilder().header("Authorization", "Bearer " + TOKENS.validToken()))
+                .requestBuilder(
+                        HttpRequest.newBuilder().header("Authorization", "Bearer " + TOKENS.validToken(TestTokens.MCP)))
                 .build();
         try (McpSyncClient client =
                 McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build()) {

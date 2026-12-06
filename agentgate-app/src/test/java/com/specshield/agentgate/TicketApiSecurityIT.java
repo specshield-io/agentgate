@@ -48,9 +48,7 @@ class TicketApiSecurityIT {
 
     @DynamicPropertySource
     static void authServerProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> TestTokens.ISSUER);
-        registry.add(
-                "spring.security.oauth2.resourceserver.jwt.jwk-set-uri", () -> authServer.baseUrl() + "/oauth2/jwks");
+        TestTokens.register(registry, authServer::baseUrl);
     }
 
     @LocalServerPort
@@ -162,7 +160,7 @@ class TicketApiSecurityIT {
                 bearer(A, UUID.randomUUID(), AGENT, ALL).get("/api/v1/tickets"),
                 bearer(B, DemoData.staff(A), PORTAL, ALL).get("/api/v1/tickets"),
                 bearer(A, DemoData.staff(A), null, ALL).get("/api/v1/tickets"),
-                given().auth().oauth2(TOKENS.validToken()).get("/api/v1/tickets"));
+                given().auth().oauth2(TOKENS.validToken(TestTokens.API)).get("/api/v1/tickets"));
         for (Response response : responses) {
             assertThat(response.statusCode()).isEqualTo(403);
             assertThat(response.jsonPath().getString("type")).isEqualTo("urn:agentgate:problem:forbidden");

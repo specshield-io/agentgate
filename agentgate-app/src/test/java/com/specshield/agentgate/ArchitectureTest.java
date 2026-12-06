@@ -132,4 +132,25 @@ class ArchitectureTest {
                 .because("findAll or findById would bypass row-level tenant filtering (AGENTS.md, rule 5)")
                 .check(productionClasses);
     }
+
+    @Test
+    @DisplayName("AG-S07 agentgate-mcp makes no outbound HTTP calls, so it cannot pass a bearer token downstream")
+    void mcpMakesNoHttpCalls() {
+        noClasses()
+                .that()
+                .resideInAPackage(ROOT + ".mcp..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        "java.net.http..",
+                        "java.net",
+                        "org.springframework.web.client..",
+                        "org.springframework.web.reactive.function.client..",
+                        "org.springframework.web.service..",
+                        "org.apache.hc..",
+                        "okhttp3..")
+                .because("tools call application services in-process; tokens are never forwarded (MCP authorization)")
+                .allowEmptyShould(true)
+                .check(productionClasses);
+    }
 }

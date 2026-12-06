@@ -80,6 +80,10 @@ agentgate:
   security:
     # OAuth clients that are first-party human interfaces. Tokens from any other client act as AGENT.
     human-client-ids: ${AGENTGATE_HUMAN_CLIENT_IDS:agentgate-portal}
+    # The URL clients use for this service. Tokens must carry aud = <public-url>/mcp (MCP) or <public-url>/api (REST).
+    public-url: ${AGENTGATE_PUBLIC_URL:http://127.0.0.1:8080}
+    # Browser origins allowed on /mcp besides public-url (MCP Inspector by default). Requests without Origin pass.
+    allowed-origins: ${AGENTGATE_MCP_ALLOWED_ORIGINS:http://localhost:6274,http://127.0.0.1:6274}
   demo:
     # Seed the synthetic demo data set (2 tenants, 40 tickets) when the database is empty.
     seed-on-startup: ${AGENTGATE_DEMO_SEED:true}
@@ -107,6 +111,10 @@ spring:
         jwt:
           issuer-uri: ${AGENTGATE_AUTH_ISSUER}
           jwk-set-uri: ${AGENTGATE_AUTH_JWK_SET_URI}
+agentgate:
+  security:
+    public-url: ${AGENTGATE_PUBLIC_URL}
+    allowed-origins: ${AGENTGATE_MCP_ALLOWED_ORIGINS:}
 springdoc:
   swagger-ui:
     enabled: false

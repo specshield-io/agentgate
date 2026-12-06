@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The README quick start works on a clean machine. Starts the stack exactly as the README says, waits until the app and
 # the authorization server are healthy within a time budget, then checks the security boundary end to end with curl:
-# /mcp without a token is 401, a client-credentials token from the authorization server is accepted, and an MCP
-# initialize request succeeds. Tears everything down afterwards.
+# /mcp without a token is 401 and points to the Protected Resource Metadata, which names the authorization server; a
+# client-credentials token for the MCP resource (RFC 8707) is accepted and an MCP initialize request succeeds; a token
+# request without a resource is refused. Tears everything down afterwards.
 #
 #   scripts/fresh-clone-check.sh                     # budget 240 s, ports 8080 / 9000
 #   AGENTGATE_HTTP_PORT=18080 AGENTGATE_AUTH_HTTP_PORT=19000 AGENTGATE_DB_PORT=15432 scripts/fresh-clone-check.sh
@@ -54,16 +55,27 @@ echo "Healthy after ${healthy} s (budget ${budget} s)"
 name=$(curl -fsS "${app}/api/v1/meta" | jq -r .name)
 [ "$name" = "agentgate" ] || { echo "::error::GET /api/v1/meta returned name=${name}"; exit 1; }
 
-anonymous=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${app}/mcp" -H 'Content-Type: application/json' -d '{}')
-[ "$anonymous" = "401" ] || { echo "::error::POST /mcp without a token returned ${anonymous}, expected 401"; exit 1; }
+challenge=$(curl -s -o /dev/null -w '%{http_code} %header{www-authenticate}' -X POST "${app}/mcp" \
+  -H 'Content-Type: application/json' -d '{}')
+case "$challenge" in
+  "401 Bearer resource_metadata=\"${app}/.well-known/oauth-protected-resource\""*) ;;
+  *) echo "::error::POST /mcp without a token returned '${challenge}', expected 401 with resource_metadata"; exit 1 ;;
+esac
+
+resource=$(curl -fsS "${app}/.well-known/oauth-protected-resource" | jq -r .resource)
+[ "$resource" = "${app}/mcp" ] || { echo "::error::Protected Resource Metadata names resource ${resource}"; exit 1; }
 
 # The local-only client from auth-server/src/main/resources/application.yml (synthetic, not a secret).
+no_resource=$(curl -s -o /dev/null -w '%{http_code}' -u agentgate-playground:local-only-playground-secret-0001 \
+  -d grant_type=client_credentials -d scope=tickets:read "${auth}/oauth2/token")
+[ "$no_resource" = "400" ] || { echo "::error::token request without resource returned ${no_resource}, expected 400"; exit 1; }
 token=$(curl -fsS -u agentgate-playground:local-only-playground-secret-0001 \
-  -d grant_type=client_credentials -d scope=tickets:read "${auth}/oauth2/token" | jq -r .access_token)
+  -d grant_type=client_credentials -d scope=tickets:read --data-urlencode "resource=${resource}" \
+  "${auth}/oauth2/token" | jq -r .access_token)
 
 initialize='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"fresh-clone-check","version":"0"}}}'
 server=$(curl -fsS -X POST "${app}/mcp" -H "Authorization: Bearer ${token}" -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' -d "$initialize" | jq -r .result.serverInfo.name)
 [ "$server" = "agentgate" ] || { echo "::error::MCP initialize returned server=${server}, expected agentgate"; exit 1; }
 
-echo "Passed: healthy in ${healthy} s; /mcp is 401 without a token; with a token from the auth server, MCP initialize succeeds"
+echo "Passed: healthy in ${healthy} s; /mcp is 401 with resource_metadata; with an MCP-audience token from the auth server, MCP initialize succeeds"
