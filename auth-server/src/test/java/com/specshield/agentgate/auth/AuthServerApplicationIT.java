@@ -210,6 +210,54 @@ class AuthServerApplicationIT {
     }
 
     @Test
+    @DisplayName("portal OpenID Connect: an ID token for the portal, and sign-out ends the session (persona switch)")
+    void portalOpenIdConnectSignOut() throws Exception {
+        Tokens tokens = authorizationCodeFlow("agentgate-portal", PORTAL_CALLBACK, API, "openid tickets:read", false);
+        assertThat(tokens.idToken()).isNotBlank();
+        JWTClaimsSet id = verified(tokens.idToken());
+        assertThat(id.getAudience()).containsExactly("agentgate-portal");
+        assertThat(verified(tokens.accessToken()).getAudience()).containsExactly(API);
+
+        String signedOut = "https://agentgate.test.invalid/signed-out";
+        HttpResponse<String> logout = browser.get("/connect/logout?id_token_hint=" + enc(tokens.idToken())
+                + "&client_id=agentgate-portal&post_logout_redirect_uri=" + enc(signedOut));
+        assertThat(OAuthBrowser.location(logout)).isEqualTo(signedOut);
+
+        // The session is gone: the next authorization asks for a sign-in again.
+        String again = authorizeUrl(
+                "agentgate-portal",
+                PORTAL_CALLBACK,
+                API,
+                "openid tickets:read",
+                OAuthBrowser.challenge(OAuthBrowser.verifier()),
+                "s2");
+        assertThat(OAuthBrowser.location(browser.get(again))).endsWith("/login");
+    }
+
+    @Test
+    @DisplayName("CORS: the portal's origin may call the token endpoint and read the metadata; other origins may not")
+    void portalCors() {
+        String portal = "https://agentgate.test.invalid";
+        given().header("Origin", portal)
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "content-type")
+                .options("/oauth2/token")
+                .then()
+                .statusCode(200)
+                .header("Access-Control-Allow-Origin", portal);
+        given().header("Origin", portal)
+                .get("/.well-known/openid-configuration")
+                .then()
+                .statusCode(200)
+                .header("Access-Control-Allow-Origin", portal);
+        given().header("Origin", "https://evil.test.invalid")
+                .header("Access-Control-Request-Method", "POST")
+                .options("/oauth2/token")
+                .then()
+                .statusCode(403);
+    }
+
+    @Test
     @DisplayName("AG-S08 dynamic registration: an MCP client registers, the user consents, the token is for /mcp")
     void dynamicClientRegistrationFlow() throws Exception {
         HttpResponse<String> registered = browser.postJson("/oauth2/register", """
@@ -329,7 +377,7 @@ class AuthServerApplicationIT {
                 .statusCode(401);
     }
 
-    record Tokens(String accessToken, String refreshToken) {}
+    record Tokens(String accessToken, String refreshToken, String idToken) {}
 
     /** Signs in as cedar.staff, authorizes (consenting if asked) and exchanges the code with the PKCE verifier. */
     private Tokens authorizationCodeFlow(
@@ -379,7 +427,7 @@ class AuthServerApplicationIT {
         HttpResponse<String> token = browser.postForm("/oauth2/token", form);
         assertThat(token.statusCode()).as(token.body()).isEqualTo(200);
         JsonPath json = JsonPath.from(token.body());
-        return new Tokens(json.getString("access_token"), json.getString("refresh_token"));
+        return new Tokens(json.getString("access_token"), json.getString("refresh_token"), json.getString("id_token"));
     }
 
     private JsonPath refresh(String clientId, String refreshToken, String resource, int expectedStatus) {

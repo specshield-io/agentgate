@@ -5,9 +5,17 @@
 .idea/
 .vscode/
 *.iml
+portal/node/
+portal/dist/
+portal/test-results/
+portal/playwright-report/
+portal/e2e/
+portal/results/
 .env
 .env.*
 docs/
 scripts/
 *.md
 docker-compose*.yml
+**/core
+**/*.core

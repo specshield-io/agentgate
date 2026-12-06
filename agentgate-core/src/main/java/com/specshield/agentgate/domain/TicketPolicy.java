@@ -59,7 +59,15 @@ public final class TicketPolicy {
         return actor.role().worksTickets();
     }
 
-    /** The audit trail of the tenant: supervisors. */
+    /**
+     * The names and roles of the people of the tenant, to show who did what: staff and supervisors (and agents acting
+     * for them). Requesters do not need the list: a ticket's history shows people and agents without user ids.
+     */
+    public static boolean canSeeColleagues(Actor actor) {
+        return actor.role().worksTickets();
+    }
+
+    /** The audit trail of the tenant and its log of agent tool calls: supervisors. */
     public static boolean canReadAudit(Actor actor) {
         return actor.role() == Role.SUPERVISOR;
     }

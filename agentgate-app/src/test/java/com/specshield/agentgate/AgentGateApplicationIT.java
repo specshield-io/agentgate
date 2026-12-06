@@ -11,6 +11,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.startsWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.specshield.agentgate.portal.PortalRoutes;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
@@ -80,13 +81,26 @@ class AgentGateApplicationIT {
     }
 
     @Test
-    @DisplayName("the portal placeholder page is served and says the data is synthetic")
+    @DisplayName("the portal is served at / and at its own routes, with a CSP that allows the authorization server")
     void portalPage() {
         given().get("/")
                 .then()
                 .statusCode(200)
+                .contentType(startsWith("text/html"))
                 .header("Content-Security-Policy", containsString("frame-ancestors 'none'"))
-                .body(containsString("Synthetic data only"));
+                .header("Content-Security-Policy", containsString("script-src 'self';"))
+                .header("Content-Security-Policy", containsString("connect-src 'self' " + TestTokens.ISSUER + ";"))
+                .body(containsString("Synthetic data only"))
+                .body(containsString("<div id=\"root\"></div>"));
+        for (String route : PortalRoutes.ROUTES) {
+            given().get(route)
+                    .then()
+                    .statusCode(200)
+                    .contentType(startsWith("text/html"))
+                    .body(containsString("<div id=\"root\"></div>"));
+        }
+        // Only the listed routes: anything else stays denied.
+        given().get("/not-a-portal-route").then().statusCode(403);
     }
 
     @Test

@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
+import org.springframework.security.oauth2.core.oidc.OidcScopes;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.security.oauth2.server.authorization.settings.OAuth2TokenFormat;
@@ -48,6 +49,9 @@ public class ClientPolicy {
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
                 .redirectUris(uris -> uris.addAll(properties.portalRedirectUris()))
+                .postLogoutRedirectUris(uris -> uris.addAll(properties.portalPostLogoutRedirectUris()))
+                // openid: an ID token, so the portal can end the sign-in session when switching persona.
+                .scope(OidcScopes.OPENID)
                 .scopes(s -> s.addAll(Scopes.ALL))
                 .clientSettings(
                         clientSettings(false, Set.of(properties.resources().api())))

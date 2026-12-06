@@ -32,10 +32,12 @@ COPY agentgate-mcp/src agentgate-mcp/src
 COPY agentgate-playground/src agentgate-playground/src
 COPY agentgate-app/src agentgate-app/src
 COPY auth-server/src auth-server/src
-# agentgate-mcp has no sources yet; its (empty) jar is still built. Copy agentgate-mcp/src here once it has some.
+# The portal is built by the same Maven run (Node and npm are downloaded, pinned, into portal/node) and packaged
+# into the app jar's static/ folder.
+COPY portal/ portal/
 
 # Tests run in CI (`./mvnw verify`), not inside the image build.
-RUN --mount=type=cache,target=/root/.m2 \
+RUN --mount=type=cache,target=/root/.m2 --mount=type=cache,target=/root/.npm \
     ./mvnw -B -q -ntp package -DskipTests -Dspotless.check.skip=true -Djacoco.skip=true \
  && for module in agentgate-app auth-server; do \
       cp "$module"/target/"$module"-*.jar "/workspace/$module.jar" \

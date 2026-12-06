@@ -19,6 +19,11 @@ Thumbs.db
 node_modules/
 portal/node/
 portal/dist/
+portal/coverage/
+portal/test-results/
+portal/playwright-report/
+portal/blob-report/
+portal/results/
 npm-debug.log*
 
 # Secrets and local overrides: never commit
@@ -40,3 +45,7 @@ logs/
 
 # jqwik example database
 .jqwik-database
+
+# Crash dumps (e.g. Chromium under emulation in the Playwright container)
+core
+*.core

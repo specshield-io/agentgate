@@ -16,6 +16,7 @@ import com.specshield.agentgate.auth.tokens.PublicClientRefreshAuthentication;
 import com.specshield.agentgate.auth.tokens.RotatingJwks;
 import com.specshield.agentgate.auth.tokens.RotatingRefreshTokenGenerator;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -51,6 +52,9 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * The AgentGate authorization server (Spring Authorization Server):
@@ -138,15 +142,40 @@ public class AuthServerSecurityConfig {
                 // One explicit entry point. With per-matcher mappings only, Spring Security fell back to the login
                 // redirect for API clients too (observed: POST /oauth2/token without credentials answered 302).
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(loginForBrowsersElse401()))
+                .cors(cors -> cors.configurationSource(portalCors(properties)))
                 .headers(
                         headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY)));
         return http.build();
     }
 
+    /**
+     * CORS for the portal (a browser app on another origin): it reads the metadata and calls the token and revocation
+     * endpoints with fetch. Only the portal's own origins; no cookies (credentials) are sent cross-origin.
+     */
+    static CorsConfigurationSource portalCors(AuthProperties properties) {
+        CorsConfiguration portal = new CorsConfiguration();
+        portal.setAllowedOrigins(properties.portalOrigins());
+        portal.setAllowedMethods(List.of("GET", "POST"));
+        portal.setAllowedHeaders(List.of("Content-Type", "Accept"));
+        portal.setMaxAge(Duration.ofMinutes(10));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        for (String path : List.of(
+                "/oauth2/token",
+                "/oauth2/revoke",
+                "/oauth2/jwks",
+                "/.well-known/oauth-authorization-server",
+                "/.well-known/openid-configuration")) {
+            source.registerCorsConfiguration(path, portal);
+        }
+        return source;
+    }
+
     @Bean
     @Order(2)
-    SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) throws Exception {
-        http.authorizeHttpRequests(auth -> auth.requestMatchers(
+    SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http, AuthProperties properties) throws Exception {
+        // CORS here too: a browser's preflight (OPTIONS) is not a protocol endpoint request, so it lands in this chain.
+        http.cors(cors -> cors.configurationSource(portalCors(properties)))
+                .authorizeHttpRequests(auth -> auth.requestMatchers(
                                 "/actuator/health", "/actuator/health/**", "/actuator/info", "/error", "/login")
                         .permitAll()
                         .anyRequest()

@@ -39,11 +39,12 @@ convenience:
 ## 3. Layout
 
 ```
-agentgate-core/        Domain, application services, REST API (web), persistence, portal static files. A library.
+agentgate-core/        Domain, application services, REST API (web), persistence. A library.
 agentgate-mcp/         MCP server (Spring AI, Streamable HTTP at /mcp). Calls core application services only.
 agentgate-playground/  Backend for the agent playground (Claude + MCP connector). The only user of the Anthropic SDK.
-agentgate-app/         The Spring Boot application: core + mcp + playground, OAuth 2.1 resource server.
+agentgate-app/         The Spring Boot application: core + mcp + playground + the built portal, OAuth 2.1 resource server.
 auth-server/           Separate Spring Boot application: OAuth 2.1 authorization server (Spring Authorization Server).
+portal/                Web portal (React 19, TypeScript strict, Vite). Built and packaged by agentgate-app (ADR 0007).
 ```
 
 Package root `com.specshield.agentgate`:
@@ -165,6 +166,10 @@ problem types, kinds are stable: never reuse one for a different meaning.
 - **Test names follow `AG-XXX description`** (via `@DisplayName`) using IDs from the test catalogue when one exists for
   that behaviour. Do not invent catalogue IDs; if none exists, use a plain description.
 - MCP contract tests use the MCP Java SDK client over Streamable HTTP against the running app with test-issued JWTs.
+- Portal: component tests with Vitest + Testing Library + MSW next to the page (`*.test.tsx`), queried by role and
+  label as a user would; end-to-end tests in `portal/e2e` with Playwright against the compose stack, run in the pinned
+  Playwright image (`portal/scripts/e2e-docker.sh`) so screenshots match the committed baselines. Ticket text is
+  rendered as text only: never `dangerouslySetInnerHTML`.
 - No test calls the real Anthropic API. Playground tests stub it (WireMock).
 - Tools available: JUnit 6 (Jupiter), AssertJ, ArchUnit, jqwik (property-based), WireMock (HTTP fakes), REST Assured,
   Testcontainers, the MCP Java SDK client.
@@ -185,10 +190,13 @@ Requires JDK 25 (`JAVA_HOME` must point at it) and Docker (for Testcontainers an
 
 | Command | What it does |
 |---|---|
-| `./mvnw verify` | Compile, format check (Spotless), unit + integration tests, coverage gates, SBOMs, `docs/openapi.json` |
+| `./mvnw verify` | Compile, format check (Spotless), unit + integration tests, coverage gates, SBOMs, `docs/openapi.json`, the portal build (`-Dskip.frontend` skips it) |
 | `./mvnw spotless:apply` | Format the code (palantir-java-format) |
 | `./mvnw -pl agentgate-app -am verify` | One application and the modules it needs |
 | `docker compose up --build` | PostgreSQL 17, the app on http://127.0.0.1:8080 and the auth server on http://localhost:9000 |
+| `cd portal && npm ci && npm run lint && npm run typecheck && npm test` | Portal checks, as CI's `portal` job (Node 22.23.4) |
+| `cd portal && npm run generate:api` | Regenerate the portal's API types from `docs/openapi.json` (CI fails if they are stale) |
+| `portal/scripts/e2e-docker.sh` | Playwright end-to-end tests against a running compose stack, as CI's `e2e` job (`--update-snapshots` to refresh baselines on a fresh stack) |
 | `scripts/fresh-clone-check.sh` | Quick start from a clean state: compose up, healthy within the budget, token + MCP smoke, tear down |
 | `docker run --rm -v "$PWD:/input:ro" -w /input lycheeverse/lychee:0.24.2 --config lychee.toml './**/*.md'` | Link and anchor check of all Markdown, as CI's `link-check` |
 

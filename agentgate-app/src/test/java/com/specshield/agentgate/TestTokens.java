@@ -76,7 +76,9 @@ final class TestTokens {
                 .audience(List.of(audience))
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(600))
-                .claim("scope", String.join(" ", scopes));
+                // A JSON array, as Spring Authorization Server issues it (the other tokens use the RFC 9068 string
+                // form).
+                .claim("scope", scopes);
         if (tenantId != null) {
             claims.claim("tenant_id", tenantId);
         }

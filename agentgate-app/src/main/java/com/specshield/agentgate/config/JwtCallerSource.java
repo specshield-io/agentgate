@@ -65,9 +65,20 @@ public class JwtCallerSource implements CallerSource {
         return Optional.of(new Caller(tenant.get(), user.get(), type, client, scopes(jwt)));
     }
 
-    private static Set<String> scopes(Jwt jwt) {
-        String scope = jwt.getClaimAsString("scope");
-        if (scope == null || scope.isBlank()) {
+    /**
+     * The {@code scope} claim as a set. RFC 9068 makes it a space-separated string; Spring Authorization Server issues a
+     * JSON array. Both are accepted: reading the array as a string gave "[a, b]" and no scope ever matched.
+     */
+    static Set<String> scopes(Jwt jwt) {
+        Object claim = jwt.getClaims().get("scope");
+        if (claim instanceof java.util.Collection<?> values) {
+            return values.stream()
+                    .map(String::valueOf)
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .collect(Collectors.toUnmodifiableSet());
+        }
+        if (!(claim instanceof String scope) || scope.isBlank()) {
             return Set.of();
         }
         return Arrays.stream(scope.trim().split("\\s+")).collect(Collectors.toUnmodifiableSet());
