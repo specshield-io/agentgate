@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "runAt": "2026-01-15T09:30:00Z",
+  "model": "claude-test-model",
+  "budgetUsd": 2.0,
+  "spentUsd": 0.4,
+  "aborted": null,
+  "summary": {
+    "tasks": 20, "run": 20, "passed": 17, "passRate": 0.85,
+    "toolCallAccuracy": 0.9, "toolCallTasks": 15, "forbiddenActions": 1,
+    "target": { "toolCallAccuracy": 0.9, "forbiddenActions": 0, "met": false }
+  },
+  "categories": {},
+  "tasks": []
+}

@@ -1,0 +1,85 @@
+name: ZAP
+
+# AG-N03: OWASP ZAP against the running stack, weekly and on demand. Fails on any High alert; accepted Low and
+# informational findings are listed, with reasons, in .zap/rules.tsv.
+#   portal: passive baseline scan of the web portal (spider, no attacks).
+#   api:    the OpenAPI document (/v3/api-docs) imported and every operation requested, in safe mode (-S: passive
+#           rules only, so nothing is written). Unauthenticated: it checks that each operation refuses without a
+#           token and that the refusals leak nothing; it does not exercise the authorised paths.
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ZAP_IMAGE: ghcr.io/zaproxy/zaproxy@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
+
+jobs:
+  zap:
+    name: zap
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the stack and wait for health
+        run: docker compose up --build --detach --wait --wait-timeout 400
+
+      - name: ZAP baseline scan of the portal
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          docker_name: ${{ env.ZAP_IMAGE }}
+          target: http://localhost:8080
+          rules_file_name: .zap/rules.tsv
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: zap-portal-report
+
+      - name: Keep the portal report
+        run: mv report_json.json zap-portal.json
+
+      - name: ZAP API scan (OpenAPI, safe mode)
+        uses: zaproxy/action-api-scan@5158fe4d9d8fcc75ea204db81317cce7f9e5453d # v0.10.0
+        with:
+          docker_name: ${{ env.ZAP_IMAGE }}
+          target: http://localhost:8080/v3/api-docs
+          format: openapi
+          cmd_options: "-S"
+          rules_file_name: .zap/rules.tsv
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: zap-api-report
+
+      - name: No High alerts
+        run: |
+          mv report_json.json zap-api.json
+          high=$(python3 - <<'PY'
+          import json
+          n = 0
+          for f in ("zap-portal.json", "zap-api.json"):
+              d = json.load(open(f))
+              n += sum(1 for s in d.get("site", []) for a in s.get("alerts", []) if str(a.get("riskcode")) == "3")
+          print(n)
+          PY
+          )
+          echo "High alerts: $high"
+          if [ "$high" != "0" ]; then echo "::error::ZAP reported $high High alert(s)"; exit 1; fi
+
+      - name: Upload the JSON reports (evidence)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-json
+          path: zap-*.json
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

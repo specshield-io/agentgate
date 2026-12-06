@@ -1,0 +1,16 @@
+# Compose override for the golden-task evals (evals/run.sh). Synthetic data only.
+#   COMPOSE_FILE=docker-compose.yml:evals/docker-compose.evals.yml
+# The playground is switched on, its per-visitor limits are lifted (the runner is the only visitor), its daily budget
+# is the eval budget, and the scheduled resets are off: evals/reset-stack.sh resets the data before every task.
+services:
+  app:
+    environment:
+      AGENTGATE_PLAYGROUND_ENABLED: "true"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?ANTHROPIC_API_KEY must be set (from your shell or a CI secret)}
+      AGENTGATE_PLAYGROUND_DAILY_BUDGET_USD: ${EVAL_BUDGET_USD:?EVAL_BUDGET_USD must be set}
+      AGENTGATE_PLAYGROUND_RUNS_PER_HOUR: "1000"
+      AGENTGATE_PLAYGROUND_RUNS_PER_DAY: "1000"
+      AGENTGATE_DEMO_NIGHTLY_RESET: "false"
+      AGENTGATE_DEMO_PUBLIC_RESET: "false"
+      # Only for a dry run against a fake Anthropic API (evals/README.md); empty means the real API.
+      AGENTGATE_PLAYGROUND_BASEURL: ${EVAL_ANTHROPIC_BASE_URL:-}

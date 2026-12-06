@@ -115,8 +115,8 @@ customers.
   changed. Clients that pinned B4's hashes see the change, which is the point of pinning.
 * Neutral: the masking patterns are heuristics for the synthetic data's formats (US phone numbers, common emails). They
   are not a data-loss-prevention system.
-* Neutral: there is no metrics endpoint yet. The counter is registered in Micrometer; exposing it (and REST rate
-  limits) is part of the non-functional work in B8.
+* Neutral: there is no metrics endpoint yet. The counter is registered in Micrometer. Exposing it, and REST rate
+  limits, were planned for B8 and are still not done (README, section 10).
 
 ### Confirmation
 

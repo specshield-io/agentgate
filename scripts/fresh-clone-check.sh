@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The README quick start works on a clean machine. Starts the stack exactly as the README says, waits until the app and
+# AG-N04: the README quick start works on a clean machine. Starts the stack exactly as the README says, waits until the app and
 # the authorization server are healthy within a time budget, then checks the security boundary end to end with curl:
 # /mcp without a token is 401 and points to the Protected Resource Metadata, which names the authorization server; a
 # client-credentials token for the MCP resource (RFC 8707) is accepted and an MCP initialize request succeeds; a token

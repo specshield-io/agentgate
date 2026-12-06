@@ -1,0 +1,64 @@
+name: Load test
+
+# AG-N01: k6 as an MCP client, 50 tools/call requests/s (search_tickets and get_ticket with a real bearer token, the
+# whole guard sequence, no LLM) against docker compose on a GitHub-hosted runner; fails if p95 reaches 250 ms. On
+# demand only: its numbers describe this runner, not production hardware.
+on:
+  workflow_dispatch:
+    inputs:
+      rate:
+        description: "Requests per second at the plateau"
+        default: "50"
+      hold:
+        description: "Plateau duration (k6 duration, e.g. 2m)"
+        default: "2m"
+
+permissions:
+  contents: read
+
+env:
+  COMPOSE_FILE: docker-compose.yml:docker-compose.perf.yml
+
+jobs:
+  load:
+    name: load
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the stack and wait for health
+        run: docker compose up --build --detach --wait --wait-timeout 400
+
+      - name: Record the environment
+        run: |
+          echo "GitHub-hosted runner ($ImageOS), $(nproc) vCPU, $(free -g | awk '/Mem:/ {print $2}') GB RAM, docker compose" \
+            | tee perf/results/environment.txt
+
+      - name: k6 (AG-N01)
+        env:
+          RATE: ${{ inputs.rate }}
+          HOLD: ${{ inputs.hold }}
+        run: perf/run.sh
+
+      - name: Upload k6 results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k6-results
+          path: |
+            perf/results/summary.json
+            perf/results/environment.txt
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: App logs on failure
+        if: failure()
+        run: docker compose logs app --tail 300
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

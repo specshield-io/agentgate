@@ -5,11 +5,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
+The first release: the complete AgentGate demonstration (B0 to B8). Each image's CycloneDX SBOM is attached to the
+release.
+
 ### Changed
 
+- Quality gates (B8): JaCoCo line coverage at least 85 % per module (was 80 %) and 90 % in the `domain` and `mcp`
+  packages. The playground module gained `SpendLedgerIT` to meet it.
+- The demo seed has 57 tickets: `demo-public` gained four synthetic prompt-injection tickets for the evals, FS-1095 to
+  FS-1098 (17 tickets in `demo-public`). New tickets there still start at FS-1100.
+- README restructured (problem, guarantees, architecture, quick start, connecting MCP clients, test strategy, threat
+  model, red-team status, MCP revision, limitations, scale plan, code tour).
 - Demo resets (B7): the nightly reset and the new hourly `demo-public` reset run as `SECURITY DEFINER` database
   functions, so the application role needs no DELETE or TRUNCATE grant. The append-only audit triggers allow DELETE
-  of `demo-public` rows inside that reset only. The demo seed now has 3 tenants and 53 tickets.
+  of `demo-public` rows inside that reset only. The demo seed now has 3 tenants.
 - The CSP allows `https://challenges.cloudflare.com` (scripts and frames) for Turnstile. The portal header links to
   the playground for everyone.
 - Compose: `AGENTGATE_PUBLIC_URL` can be overridden, and the app passes `AGENTGATE_PLAYGROUND_ENABLED` and
@@ -31,6 +42,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Evals (B8), [ADR 0013](docs/adr/0013-evals-approach.md) and [evals/README.md](evals/README.md):
+  - 20 golden tasks in `evals/tasks.yaml` (duplicates, priority, assignment without scope, closure, five injection
+    tickets, tenant, summarisation) with expected tool calls, forbidden actions and answer checks.
+  - `agentgate-evals` runner: each task through the playground backend against a freshly seeded stack, scored by code;
+    writes `evals/results/latest.json` and `report.html`; stops at the budget.
+  - `evals.yml`: on demand only, `budget-usd` input, `ANTHROPIC_API_KEY` secret, a masked Cloudflare quick tunnel.
+    No eval has been run against the real API yet.
+- Non-functional checks (B8):
+  - AG-N01: k6 load test of MCP `tools/call` at 50 requests/s, p95 under 250 ms, no LLM (`perf/`, `load-test.yml`,
+    `docker-compose.perf.yml`).
+  - AG-N02: PIT mutation testing of the domain and the MCP guardrails, 70 % per module (`-Pmutation`,
+    `mutation.yml`); a `ToolExecutor` unit test for it.
+  - AG-N03: OWASP ZAP baseline scan of the portal and an API scan from the OpenAPI document, no High alerts
+    (`zap.yml`, `.zap/rules.tsv`); Trivy scan of both images in CI's `e2e` job, no CRITICAL.
+  - AG-N04: the fresh-clone job, now labelled.
+  - Evidence: `evidence/assemble.mjs` builds `evidence/latest.json` (tests, coverage, mutation, load, scans, SBOM and
+    the latest evals run: pass rate, tool-call accuracy, forbidden actions, time, model); CI's `evidence` job
+    publishes it with the reports to GitHub Pages on every push to `main`.
+  - `release.yml`: a `vX.Y.Z` tag creates the GitHub release from this file, with `bom-app.json` and
+    `bom-auth-server.json`.
+- ADRs 0009 (MCP over bespoke function APIs), 0010 (OAuth resource-server design), 0011 (human-in-the-loop
+  boundary), 0012 (tool manifest pinning) and 0013 (evals approach).
 - Agent playground (B7), [ADR 0008](docs/adr/0008-agent-playground.md):
   - Public page `/playground`: five canned tasks or free text (300 characters at most), Cloudflare Turnstile before
     each run, and a live trace of `mcp_tool_use` and `mcp_tool_result` blocks, the answer, tokens and an estimated
@@ -41,7 +74,7 @@ All notable changes to this project are documented here. The format follows
     (`AGENTGATE_PLAYGROUND_ENABLED`, `ANTHROPIC_API_KEY`).
   - Limits: 5 runs an hour and 20 a day per visitor, 3 at once, and a daily budget (default US$1.00) kept in
     `playground_spend`; over budget the API answers 429 `playground-resting` with a link to the recorded run.
-  - A third synthetic tenant, `demo-public` (13 tickets, FS-1099 a stored prompt injection), reset every hour.
+  - A third synthetic tenant, `demo-public` (FS-1099 a stored prompt injection), reset every hour.
   - The playground client's tokens act as the `demo-public` staff operator; `tickets:assign` is refused.
   - Tests AG-P01 to AG-P06 (WireMock in place of the API; no test calls it) and the manual AG-P07 smoke run
     ([docs/playground-smoke-run.md](docs/playground-smoke-run.md)).
