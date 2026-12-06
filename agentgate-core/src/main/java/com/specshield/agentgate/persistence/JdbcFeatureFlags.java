@@ -6,6 +6,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -28,11 +29,15 @@ class JdbcFeatureFlags implements FeatureFlags {
                         WHERE tenant_id = :tenantId AND flag = :flag""")
                 .param("tenantId", tenantId)
                 .param("flag", AGENT_ACCESS)
-                .query((rs, n) -> new AgentAccess(
-                        rs.getBoolean("enabled"),
-                        rs.getTimestamp("updated_at").toInstant(),
-                        rs.getObject("updated_by_user_id", UUID.class)))
-                .optional();
+                // A result-set extractor, not a row mapper: (tenant_id, flag) is the primary key, so there is at most
+                // one
+                // row, and no unused row-number parameter (CodeQL java/unused-parameter also flags `_`).
+                .query((ResultSetExtractor<Optional<AgentAccess>>) rs -> rs.next()
+                        ? Optional.of(new AgentAccess(
+                                rs.getBoolean("enabled"),
+                                rs.getTimestamp("updated_at").toInstant(),
+                                rs.getObject("updated_by_user_id", UUID.class)))
+                        : Optional.empty());
     }
 
     @Override
