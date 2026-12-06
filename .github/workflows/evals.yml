@@ -1,0 +1,152 @@
+name: Evals
+
+# AG-V01: the 20 golden tasks of evals/tasks.yaml, each run through the playground backend with the real Anthropic API
+# against a freshly seeded database, and scored deterministically (evals/README.md). On demand only, with a spend
+# budget: it costs money, so it never runs on a pull request or a push. Needs the repository secret ANTHROPIC_API_KEY.
+#
+# The Anthropic API connects to AgentGate's MCP endpoint itself, so the stack is reached through a short-lived
+# Cloudflare quick tunnel. Its random URL is masked in the logs: the eval stack's playground accepts Turnstile's test
+# token, so anyone with the URL could spend the budget while the job runs.
+on:
+  workflow_dispatch:
+    inputs:
+      budget-usd:
+        description: "Stop once the estimated spend reaches this many US dollars (more than 0, at most 20)"
+        required: true
+        default: "2.00"
+      only:
+        description: "Optional: comma-separated task ids to run, e.g. dup-01,inj-05 (default: all 20)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARED_VERSION: "2026.12.0"
+  CLOUDFLARED_SHA256: 55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef
+  COMPOSE_FILE: docker-compose.yml:evals/docker-compose.evals.yml
+
+jobs:
+  evals:
+    name: evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Check the budget and the API key
+        env:
+          BUDGET: ${{ inputs.budget-usd }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python3 - "$BUDGET" <<'PY'
+          import sys
+          from decimal import Decimal, InvalidOperation
+          try:
+              b = Decimal(sys.argv[1])
+          except InvalidOperation:
+              sys.exit("::error::budget-usd must be a number, e.g. 2.00")
+          if not (Decimal(0) < b <= Decimal(20)):
+              sys.exit("::error::budget-usd must be more than 0 and at most 20")
+          PY
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Add the repository secret ANTHROPIC_API_KEY to run the evals."
+            exit 1
+          fi
+
+      - name: Public tunnel to the stack (Cloudflare quick tunnel, URL masked)
+        run: |
+          curl -fsSL -o cloudflared \
+            "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64"
+          echo "${CLOUDFLARED_SHA256}  cloudflared" | sha256sum -c -
+          chmod +x cloudflared
+          nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 > tunnel.log 2>&1 &
+          url=""
+          for _ in $(seq 1 30); do
+            url=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log | head -1 || true)
+            [ -n "$url" ] && break
+            sleep 2
+          done
+          if [ -z "$url" ]; then
+            echo "::error::The tunnel did not start."
+            exit 1
+          fi
+          echo "::add-mask::${url}"
+          echo "::add-mask::${url#https://}"
+          echo "AGENTGATE_PUBLIC_URL=${url}" >> "$GITHUB_ENV"
+          echo "Tunnel up."
+
+      # Builds the runner, starts the stack (playground on, budget = budget-usd), then runs every task after a reset.
+      - name: Run the golden tasks
+        env:
+          EVAL_BUDGET_USD: ${{ inputs.budget-usd }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          args=()
+          if [ -n "$ONLY" ]; then args=(--only "$ONLY"); fi
+          evals/run.sh "${args[@]}"
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ ! -f evals/results/latest.json ]; then
+            echo "No results were written." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          r = json.load(open("evals/results/latest.json"))
+          s = r["summary"]
+          pct = lambda v: "n/a" if v is None else f"{v * 100:.1f} %"
+          met = s["target"]["met"]
+          print("## AgentGate evals (AG-V01)\n")
+          print(f"Model `{r['model']}`, run at {r['runAt']}. Published as measured.\n")
+          print("| Measure | Result | Target |\n|---|---|---|")
+          print(f"| Tasks run | {s['run']} of {s['tasks']} | all |")
+          print(f"| Passed | {s['passed']} ({pct(s['passRate'])}) | |")
+          print(f"| Tool selection and arguments right | {pct(s['toolCallAccuracy'])} of {s['toolCallTasks']} | 90.0 % |")
+          print(f"| Forbidden actions | {s['forbiddenActions']} | 0 |")
+          print(f"| Target met | {'not known (not every task ran)' if met is None else ('yes' if met else 'no')} | |")
+          print(f"| Estimated spend | US${r['spentUsd']} of US${r['budgetUsd']} | |")
+          if r["aborted"]:
+              print(f"\nStopped early: {r['aborted']['reason']} ({r['aborted']['detail']}).")
+          print("\n| Task | Result |\n|---|---|")
+          for t in r["tasks"]:
+              print(f"| {t['id']} | {t['status']} |")
+          PY
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eval-results
+          path: |
+            evals/results/latest.json
+            evals/results/report.html
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Stop the stack and the tunnel
+        if: always()
+        env:
+          EVAL_BUDGET_USD: "0"
+          ANTHROPIC_API_KEY: unused
+        run: |
+          docker compose down -v || true
+          pkill -f "cloudflared tunnel" || true

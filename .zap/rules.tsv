@@ -1,0 +1,5 @@
+10027	IGNORE	(Information Disclosure - Suspicious Comments: words like "debug" in the minified third-party portal bundle; no secrets)
+10049	IGNORE	(Non-Storable Content: API and portal responses are Cache-Control no-store on purpose)
+10055	IGNORE	(CSP style-src 'unsafe-inline': Radix positions popovers with inline styles, ADR 0007; scripts stay 'self' plus Turnstile)
+10109	IGNORE	(Modern Web Application: informational, the portal is a single-page app)
+90004	IGNORE	(Cross-Origin-Embedder/Resource-Policy missing: Low; the pages embed no cross-origin resources, COOP same-origin is set)

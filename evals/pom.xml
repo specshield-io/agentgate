@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.specshield.agentgate</groupId>
+        <artifactId>agentgate</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>agentgate-evals</artifactId>
+    <name>agentgate-evals</name>
+    <description>Golden-task evals (B8, AG-V01): runs evals/tasks.yaml through the playground backend and scores the
+        agent's MCP tool calls deterministically. Run on demand only (evals.yml); never part of a PR build.</description>
+
+    <dependencies>
+        <!-- Talks to the playground over HTTP only: no agentgate module, no Anthropic SDK (AG-A02). -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>tools.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-yaml</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>agentgate-evals</finalName>
+        <plugins>
+            <!-- An executable jar: java -jar evals/target/agentgate-evals.jar (evals/run.sh). -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>com.specshield.agentgate.evals.EvalRunner</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

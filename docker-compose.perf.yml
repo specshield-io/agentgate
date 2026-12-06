@@ -1,0 +1,9 @@
+# AG-N01 load test settings, layered on docker-compose.yml:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.perf.yml docker compose up --build --wait && perf/run.sh
+# Lifts the per-client MCP rate limits (30 calls and 5 writes a minute, ADR 0006): one k6 client sends 50 calls a
+# second, and the test measures the guarded tool path, not the limiter's refusals. Everything else is the local stack.
+services:
+  app:
+    environment:
+      AGENTGATE_MCP_CALLS_PER_MINUTE: "1000000"
+      AGENTGATE_MCP_WRITES_PER_MINUTE: "1000000"

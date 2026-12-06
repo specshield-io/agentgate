@@ -169,7 +169,7 @@ class PortalApiIT extends ApiTestSupport {
 
         demoData.reset();
 
-        assertThat(count("SELECT count(*) FROM tickets")).isEqualTo(53);
+        assertThat(count("SELECT count(*) FROM tickets")).isEqualTo(57);
         assertThat(count("SELECT count(*) FROM agent_audit")).isZero();
         assertThat(count("SELECT count(*) FROM feature_flags")).isZero();
         assertThat(as(STAFF).get("/api/v1/tickets?q=Extra").jsonPath().getInt("totalItems"))

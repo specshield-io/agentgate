@@ -45,6 +45,9 @@ agentgate-playground/  Backend for the agent playground (Claude + MCP connector)
 agentgate-app/         The Spring Boot application: core + mcp + playground + the built portal, OAuth 2.1 resource server.
 auth-server/           Separate Spring Boot application: OAuth 2.1 authorization server (Spring Authorization Server).
 portal/                Web portal (React 19, TypeScript strict, Vite). Built and packaged by agentgate-app (ADR 0007).
+evals/                 Golden tasks and their runner (AG-V01, ADR 0013). Talks HTTP to the playground; not in any image.
+perf/                  k6 load test of MCP tools/call (AG-N01).
+evidence/              Assembles and publishes evidence/latest.json to GitHub Pages (CI, main only).
 ```
 
 Package root `com.specshield.agentgate`:
@@ -59,6 +62,7 @@ Package root `com.specshield.agentgate`:
 | `mcp`         | agentgate-mcp        | MCP tools, resources and prompts; guards; agent audit                |
 | `playground`  | agentgate-playground | Anthropic API client, spend cap, trace                               |
 | `auth`        | auth-server          | Authorization server configuration                                   |
+| `evals`       | evals                | Golden-task loader, playground client, scorer, report                |
 
 ## 4. Architecture rules (enforced by `ArchitectureTest` where possible)
 
@@ -153,7 +157,8 @@ problem types, kinds are stable: never reuse one for a different meaning.
     changes it.
   - One `agent_audit` row per call, holding a hash and a redacted copy of the arguments, never raw text or secrets.
   - The anomaly counter `agentgate.agent.suspicious`.
-  - REST endpoints are not rate limited yet (B8). The demo reset runs only under a ShedLock lock.
+  - REST endpoints are not rate limited (a known limitation, README section 10). The demo reset runs only under a
+    ShedLock lock.
 - The Anthropic API key comes from the environment only (`agentgate.playground.api-key`), never from a file in the
   repository, a log line or a response.
 - Playground ([ADR 0008](docs/adr/0008-agent-playground.md)): its MCP token is minted per run for `demo-public` with
@@ -176,12 +181,17 @@ problem types, kinds are stable: never reuse one for a different meaning.
   label as a user would; end-to-end tests in `portal/e2e` with Playwright against the compose stack, run in the pinned
   Playwright image (`portal/scripts/e2e-docker.sh`) so screenshots match the committed baselines. Ticket text is
   rendered as text only: never `dangerouslySetInnerHTML`.
-- No test calls the real Anthropic API. Playground tests stub it (WireMock).
+- No test calls the real Anthropic API. Playground and evals tests stub it (WireMock). Only `evals.yml` calls it, by hand,
+  with a budget; never add it to a workflow that runs on pull requests or pushes.
+- Evals: a behaviour the agent should show gets a task in `evals/tasks.yaml`, scored by code (expected calls,
+  forbidden actions, answer mentions). Never an LLM judge for what code can check. Publish results as measured.
 - Tools available: JUnit 6 (Jupiter), AssertJ, ArchUnit, jqwik (property-based), WireMock (HTTP fakes), REST Assured,
   Testcontainers, the MCP Java SDK client.
 - Tests that depend on time use an injected `Clock`, never sleeps or wall-clock assertions.
-- Coverage is gated by JaCoCo per module (line coverage, `jacoco.line.minimum` in the root `pom.xml`). Raise the gate
-  as code lands; never lower it to get a build through.
+- Coverage is gated by JaCoCo: 85 % of lines per module (`jacoco.line.minimum`) and 90 % in the `domain` and `mcp`
+  packages (`jacoco.guard.minimum`), in the root `pom.xml`. Never lower a gate to get a build through.
+- Mutation testing (AG-N02): PIT on the domain and the MCP guard classes (`-Pmutation`), 70 % per module. A new guard
+  class in `mcp` goes into the profile's `targetClasses`.
 
 ### Evidence and observability
 
@@ -203,7 +213,11 @@ Requires JDK 25 (`JAVA_HOME` must point at it) and Docker (for Testcontainers an
 | `cd portal && npm ci && npm run lint && npm run typecheck && npm test` | Portal checks, as CI's `portal` job (Node 22.23.4) |
 | `cd portal && npm run generate:api` | Regenerate the portal's API types from `docs/openapi.json` (CI fails if they are stale) |
 | `portal/scripts/e2e-docker.sh` | Playwright end-to-end tests against a running compose stack, as CI's `e2e` job (`--update-snapshots` to refresh baselines on a fresh stack) |
-| `scripts/fresh-clone-check.sh` | Quick start from a clean state: compose up, healthy within the budget, token + MCP smoke, tear down |
+| `scripts/fresh-clone-check.sh` | AG-N04: quick start from a clean state: compose up, healthy within the budget, token + MCP smoke, tear down |
+| `./mvnw -Pmutation -Dskip.frontend -pl agentgate-core,agentgate-mcp -am test-compile pitest:mutationCoverage` | AG-N02 mutation testing, as `mutation.yml` (reports in `*/target/pit-reports/`) |
+| `COMPOSE_FILE=docker-compose.yml:docker-compose.perf.yml docker compose up --build --wait && perf/run.sh` | AG-N01 k6 load test of MCP `tools/call`, as `load-test.yml` |
+| `EVAL_BUDGET_USD=1 ANTHROPIC_API_KEY=... AGENTGATE_PUBLIC_URL=https://<tunnel> evals/run.sh` | AG-V01 evals against the real API (costs money; [evals/README.md](evals/README.md)) |
+| `node --test evidence/assemble.test.mjs` | Evidence assembler tests, as CI's `portal` job |
 | `docker run --rm -v "$PWD:/input:ro" -w /input lycheeverse/lychee:0.24.2 --config lychee.toml './**/*.md'` | Link and anchor check of all Markdown, as CI's `link-check` |
 
 Docker notes: with Colima, export `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock` and

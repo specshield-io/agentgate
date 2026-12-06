@@ -26,6 +26,8 @@ COPY agentgate-mcp/pom.xml agentgate-mcp/
 COPY agentgate-playground/pom.xml agentgate-playground/
 COPY agentgate-app/pom.xml agentgate-app/
 COPY auth-server/pom.xml auth-server/
+# The reactor lists evals; -pl below skips building it, but Maven still reads its POM.
+COPY evals/pom.xml evals/
 
 COPY agentgate-core/src agentgate-core/src
 COPY agentgate-mcp/src agentgate-mcp/src
@@ -36,9 +38,10 @@ COPY auth-server/src auth-server/src
 # into the app jar's static/ folder.
 COPY portal/ portal/
 
-# Tests run in CI (`./mvnw verify`), not inside the image build.
+# Tests run in CI (`./mvnw verify`), not inside the image build. Only the two applications are built: the evals module
+# (a CI tool) is not part of the image.
 RUN --mount=type=cache,target=/root/.m2 --mount=type=cache,target=/root/.npm \
-    ./mvnw -B -q -ntp package -DskipTests -Dspotless.check.skip=true -Djacoco.skip=true \
+    ./mvnw -B -q -ntp package -pl agentgate-app,auth-server -am -DskipTests -Dspotless.check.skip=true -Djacoco.skip=true \
  && for module in agentgate-app auth-server; do \
       cp "$module"/target/"$module"-*.jar "/workspace/$module.jar" \
       && java -Djarmode=tools -jar "/workspace/$module.jar" extract --layers --destination "/workspace/extracted/$module"; \
