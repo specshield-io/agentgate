@@ -82,7 +82,9 @@ Package root `com.specshield.agentgate`:
    `Clock.fixed(...)` or a mutable test clock.
 8. Schema changes are forward-only Flyway migrations in `agentgate-core/src/main/resources/db/migration`
    (`V<n>__description.sql`). Hibernate only validates (`ddl-auto: validate`). The audit tables are append-only: a
-   trigger refuses `UPDATE`/`DELETE`, and in prod the app role has no such grant (ADR 0002).
+   trigger refuses `UPDATE`/`DELETE`, and in prod the app role has no such grant (ADR 0002). The one exception is
+   the hourly `demo-public` reset inside `agentgate_reset_public_demo()` ([ADR 0008](docs/adr/0008-agent-playground.md));
+   never widen it to another tenant.
 9. **Who is calling comes from the token, never from the request.** `config.JwtCallerSource` (app) maps `sub`,
    `tenant_id` and `client_id` to a `Caller`; only clients in `agentgate.security.human-client-ids` are HUMAN, every
    other client is AGENT. The role comes from the directory. Controllers take a domain `Actor` parameter
@@ -154,6 +156,10 @@ problem types, kinds are stable: never reuse one for a different meaning.
   - REST endpoints are not rate limited yet (B8). The demo reset runs only under a ShedLock lock.
 - The Anthropic API key comes from the environment only (`agentgate.playground.api-key`), never from a file in the
   repository, a log line or a response.
+- Playground ([ADR 0008](docs/adr/0008-agent-playground.md)): its MCP token is minted per run for `demo-public` with
+  `tickets:read tickets:write` only; never grant the playground client more scopes or another tenant. Every run
+  passes, in order: task, daily budget, Turnstile, per-visitor limits, concurrency. Never log the token, the task text
+  or tool results.
 
 ## 6. Testing rules
 

@@ -1,6 +1,6 @@
 import { LogIn, LogOut, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
-import { Navigate, NavLink, Route, Routes } from "react-router";
+import { Link, Navigate, NavLink, Route, Routes } from "react-router";
 import type { Role } from "./api/client";
 import { Banner } from "./components/Banner";
 import { TicketDrawer } from "./components/TicketDrawer";
@@ -9,6 +9,7 @@ import { AgentActivityPage } from "./pages/AgentActivityPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
 import { AuditPage } from "./pages/AuditPage";
 import { BoardPage } from "./pages/BoardPage";
+import { PlaygroundPage } from "./pages/PlaygroundPage";
 import { RequesterPage } from "./pages/RequesterPage";
 import { useAuth } from "./state/auth";
 
@@ -35,6 +36,9 @@ const tab = ({ isActive }: { isActive: boolean }) =>
       ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
       : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
   }`;
+
+/** Public: no sign-in, its own human check and limits (B7). */
+const PLAYGROUND = "/playground";
 
 export function App() {
   const { status, me, error, signIn, signOut } = useAuth();
@@ -84,15 +88,18 @@ export function App() {
             <ShieldCheck aria-hidden="true" className="size-5 text-teal-700 dark:text-teal-400" />
             AgentGate
           </p>
-          {me && status === "signed-in" && (
-            <nav aria-label="Sections" className="-mx-1 flex max-w-full gap-1 overflow-x-auto px-1">
-              {SECTIONS.filter((s) => s.roles.includes(me.role)).map((s) => (
+          <nav aria-label="Sections" className="-mx-1 flex max-w-full gap-1 overflow-x-auto px-1">
+            {me &&
+              status === "signed-in" &&
+              SECTIONS.filter((s) => s.roles.includes(me.role)).map((s) => (
                 <NavLink key={s.to} to={s.to} className={tab}>
                   {s.label}
                 </NavLink>
               ))}
-            </nav>
-          )}
+            <NavLink to={PLAYGROUND} className={tab}>
+              Playground
+            </NavLink>
+          </nav>
           {me && status === "signed-in" ? (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span data-testid="signed-in-as">
@@ -117,7 +124,11 @@ export function App() {
         </div>
       </header>
       <main id="main" className="mx-auto max-w-screen-2xl px-4 py-6">
-        {content}
+        <Routes>
+          {/* Public: shown signed in or not, while sign-in is still loading too. */}
+          <Route path="/playground" element={<PlaygroundPage />} />
+          <Route path="*" element={content} />
+        </Routes>
       </main>
     </>
   );
@@ -140,6 +151,13 @@ function SignInScreen({ onSignIn }: { onSignIn: () => void }) {
         <LogIn aria-hidden="true" className="size-4" />
         Sign in with a demo persona
       </button>
+      <p>
+        Or, without signing in, watch Claude work through the guardrails in the{" "}
+        <Link className="link" to={PLAYGROUND}>
+          agent playground
+        </Link>
+        .
+      </p>
     </div>
   );
 }

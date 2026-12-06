@@ -59,6 +59,35 @@ public class SchedulingConfig {
         }
     }
 
+    @Bean
+    @ConditionalOnBooleanProperty("agentgate.demo.public-reset")
+    PublicDemoResetJob publicDemoResetJob(LockProvider lockProvider, DemoData demoData) {
+        return new PublicDemoResetJob(new DefaultLockingTaskExecutor(lockProvider), demoData);
+    }
+
+    /**
+     * Empties and re-seeds the playground's tenant (demo-public) every hour at minute 30 (ADR 0008). It shares the
+     * nightly reset's lock, so the two never overlap.
+     */
+    public static class PublicDemoResetJob {
+
+        private final LockingTaskExecutor locks;
+        private final DemoData demoData;
+
+        PublicDemoResetJob(LockingTaskExecutor locks, DemoData demoData) {
+            this.locks = locks;
+            this.demoData = demoData;
+        }
+
+        @Scheduled(cron = "0 30 * * * *", zone = "UTC")
+        public void run() {
+            locks.executeWithLock(
+                    (Runnable) demoData::resetPublicDemo,
+                    new LockConfiguration(
+                            Instant.now(), DemoResetJob.LOCK, Duration.ofMinutes(10), Duration.ofSeconds(30)));
+        }
+    }
+
     /** Deletes expired idempotency keys once an hour. */
     public static class IdempotencyCleanupJob {
 

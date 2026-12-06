@@ -33,7 +33,7 @@ value, string equality). Spring Authorization Server has no RFC 8707 support, so
 | Client | Kind | Grants | Resource | Consent | Actor |
 |---|---|---|---|---|---|
 | `agentgate-portal` | public, PKCE | authorization code, refresh | `/api` | no (first party) | HUMAN |
-| `agentgate-playground` | confidential | client credentials | `/mcp` | n/a | AGENT (no user: B7 adds one) |
+| `agentgate-playground` | confidential | client credentials | `/mcp` | n/a | AGENT, as the `demo-public` staff operator (B7, [ADR 0008](0008-agent-playground.md)); `tickets:read tickets:write` only |
 | MCP clients | public, PKCE | authorization code, refresh | `/mcp` | yes | AGENT |
 
 **Registration.** Both methods the specification describes, advertised in the authorization server metadata:

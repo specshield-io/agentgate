@@ -73,14 +73,19 @@ public class SecurityConfig {
     /** RFC 9728 Protected Resource Metadata (served by Spring Security, values from {@link #resourceMetadata}). */
     public static final String WELL_KNOWN = "/.well-known/oauth-protected-resource";
 
+    /** Cloudflare Turnstile, the playground's human check (B7): its script and its iframe. */
+    public static final String TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+
     /**
-     * Only this origin may supply scripts, styles and images; nothing may frame the pages. API calls may go to this
-     * origin and to the authorization server (the portal exchanges its authorization code for tokens there).
+     * Only this origin may supply scripts, styles and images, plus Turnstile's script and iframe for the playground;
+     * nothing may frame the pages. API calls may go to this origin and to the authorization server (the portal exchanges
+     * its authorization code for tokens there).
      */
     public static String contentSecurityPolicy(String issuer) {
-        return "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';"
+        return "default-src 'self'; script-src 'self' " + TURNSTILE_ORIGIN + "; style-src 'self' 'unsafe-inline';"
                 + " img-src 'self' data:; font-src 'self'; connect-src 'self' " + origin(issuer) + ";"
-                + " object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+                + " frame-src " + TURNSTILE_ORIGIN + "; object-src 'none'; base-uri 'self'; form-action 'self';"
+                + " frame-ancestors 'none'";
     }
 
     /** scheme://host[:port] of a URL, the form CSP source lists use. */
@@ -107,6 +112,10 @@ public class SecurityConfig {
                                     "/actuator/health/**",
                                     "/actuator/info",
                                     "/api/v1/meta",
+                                    // The public playground (B7): Turnstile, per-visitor limits and a daily budget
+                                    // instead of a sign-in. It acts only in the synthetic demo-public tenant.
+                                    "/api/v1/playground",
+                                    "/api/v1/playground/runs",
                                     // The tool hashes, public so MCP clients can verify them (rug-pull protection).
                                     "/mcp-manifest",
                                     "/v3/api-docs",

@@ -21,7 +21,8 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li>{@value #PORTAL}: the first-party portal. Public client, authorization code + PKCE, no consent screen, tokens
  *       for the REST API only. Tokens from this client are HUMAN (resource server: {@code human-client-ids}).
- *   <li>{@value #PLAYGROUND}: the playground backend. Confidential, client credentials, tokens for the MCP endpoint.
+ *   <li>{@value #PLAYGROUND}: the playground backend. Confidential, client credentials, tokens for the MCP endpoint
+ *       with read and write scopes only (no assign), acting for the demo-public tenant's staff user (ADR 0008).
  *   <li>MCP clients (Claude, Cursor, MCP Inspector...), registered dynamically or by metadata document: authorization
  *       code + PKCE, consent required, tokens for the MCP endpoint only. Always AGENT.
  * </ul>
@@ -31,6 +32,9 @@ public class ClientPolicy {
 
     public static final String PORTAL = "agentgate-portal";
     public static final String PLAYGROUND = "agentgate-playground";
+
+    /** The playground's agent may read and write but never assign: canned task 4 shows the refusal. */
+    public static final Set<String> PLAYGROUND_SCOPES = Set.of(Scopes.READ, Scopes.WRITE);
 
     /** Client setting: the resource identifiers the client may request tokens for. */
     public static final String ALLOWED_RESOURCES = "settings.client.agentgate.allowed-resources";
@@ -66,7 +70,7 @@ public class ClientPolicy {
                 .clientSecret(encodedSecret)
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
-                .scopes(s -> s.addAll(Scopes.ALL))
+                .scopes(s -> s.addAll(PLAYGROUND_SCOPES))
                 .clientSettings(
                         clientSettings(false, Set.of(properties.resources().mcp())))
                 .tokenSettings(tokenSettings())

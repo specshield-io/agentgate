@@ -88,7 +88,10 @@ class AgentGateApplicationIT {
                 .statusCode(200)
                 .contentType(startsWith("text/html"))
                 .header("Content-Security-Policy", containsString("frame-ancestors 'none'"))
-                .header("Content-Security-Policy", containsString("script-src 'self';"))
+                .header(
+                        "Content-Security-Policy",
+                        containsString("script-src 'self' https://challenges.cloudflare.com;"))
+                .header("Content-Security-Policy", containsString("frame-src https://challenges.cloudflare.com;"))
                 .header("Content-Security-Policy", containsString("connect-src 'self' " + TestTokens.ISSUER + ";"))
                 .body(containsString("Synthetic data only"))
                 .body(containsString("<div id=\"root\"></div>"));

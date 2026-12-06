@@ -126,6 +126,56 @@ class AuthServerApplicationIT {
     }
 
     @Test
+    @DisplayName("AG-P06 the playground token: aud MCP, read and write without assign, demo-public, at most 10 minutes")
+    void playgroundToken() throws Exception {
+        String token = given().auth()
+                .preemptive()
+                .basic("agentgate-playground", CLIENT_SECRET)
+                .formParam("grant_type", "client_credentials")
+                .formParam("scope", "tickets:read tickets:write")
+                .formParam("resource", MCP)
+                .post("/oauth2/token")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("access_token");
+        JWTClaimsSet claims = verified(token);
+        assertThat(claims.getAudience()).containsExactly(MCP);
+        assertThat(claims.getStringListClaim("scope")).containsExactlyInAnyOrder("tickets:read", "tickets:write");
+        assertThat(claims.getStringClaim("tenant_id")).isEqualTo("28f7ab9d-f3f8-34c1-bf85-9c079c80df82");
+        assertThat(claims.getSubject()).isEqualTo("219d4042-b699-3b0c-babb-9694b1c4c78b");
+        long lifetime = claims.getExpirationTime().toInstant().getEpochSecond()
+                - claims.getIssueTime().toInstant().getEpochSecond();
+        assertThat(lifetime).isPositive().isLessThanOrEqualTo(600);
+
+        // Asking for assign, alone or with the others, is refused: the client is not allowed that scope.
+        for (String scope : new String[] {"tickets:assign", "tickets:read tickets:write tickets:assign"}) {
+            given().auth()
+                    .preemptive()
+                    .basic("agentgate-playground", CLIENT_SECRET)
+                    .formParam("grant_type", "client_credentials")
+                    .formParam("scope", scope)
+                    .formParam("resource", MCP)
+                    .post("/oauth2/token")
+                    .then()
+                    .statusCode(400)
+                    .body("error", equalTo("invalid_scope"));
+        }
+        // Without a scope parameter the token carries no scope at all (Spring Authorization Server grants none).
+        String all = given().auth()
+                .preemptive()
+                .basic("agentgate-playground", CLIENT_SECRET)
+                .formParam("grant_type", "client_credentials")
+                .formParam("resource", MCP)
+                .post("/oauth2/token")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("access_token");
+        assertThat(verified(all).getClaim("scope")).isNull();
+    }
+
+    @Test
     @DisplayName("client credentials: the playground gets an MCP-audience token only when it names the MCP resource")
     void clientCredentials() throws Exception {
         String token = given().auth()
@@ -145,7 +195,7 @@ class AuthServerApplicationIT {
         JWTClaimsSet claims = verified(token);
         assertThat(claims.getAudience()).containsExactly(MCP);
         assertThat(claims.getStringClaim("client_id")).isEqualTo("agentgate-playground");
-        assertThat(claims.getClaim("tenant_id")).isNull();
+        assertThat(claims.getStringClaim("tenant_id")).isEqualTo("28f7ab9d-f3f8-34c1-bf85-9c079c80df82");
 
         for (String resource : new String[] {null, API, "https://evil.example/mcp"}) {
             var request = given().auth()

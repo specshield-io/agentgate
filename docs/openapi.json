@@ -514,6 +514,46 @@
         } ]
       }
     },
+    "/api/v1/playground/runs" : {
+      "post" : {
+        "tags" : [ "Playground" ],
+        "summary" : "Run a task with Claude and stream the trace (Server-Sent Events)",
+        "description" : "Public: a Cloudflare Turnstile token instead of a sign-in. One of `taskId` (1 to 5) or `text` (at                     most 300 characters). Refusals before the stream opens are problem+json: 400 (invalid task,                     `verification-failed`), 429 (`too-many-requests`: 5 runs an hour and 20 a day per visitor, or                     busy; `playground-resting`: the daily budget is spent, until 00:00 UTC) and 503. Otherwise a                     `text/event-stream` of `run`, `text`, `tool_use`, `tool_result`, `fallback`, `refusal` and                     `error` events that always ends with `done` (usage and an estimated cost). Synthetic demo data                     only (tenant demo-public).",
+        "operationId" : "run",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RunRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "The run's trace",
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/approvals/{id}/reject" : {
       "post" : {
         "tags" : [ "Approvals" ],
@@ -814,6 +854,36 @@
         "security" : [ {
           "bearer" : [ ]
         } ]
+      }
+    },
+    "/api/v1/playground" : {
+      "get" : {
+        "tags" : [ "Playground" ],
+        "summary" : "The playground's tasks, limits and Turnstile site key",
+        "description" : "Public. No authentication needed.",
+        "operationId" : "info",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlaygroundInfo"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/people" : {
@@ -1387,6 +1457,21 @@
         },
         "required" : [ "technicianId" ]
       },
+      "RunRequest" : {
+        "type" : "object",
+        "properties" : {
+          "taskId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "turnstileToken" : {
+            "type" : "string"
+          }
+        }
+      },
       "RejectRequest" : {
         "type" : "object",
         "properties" : {
@@ -1464,6 +1549,65 @@
             }
           },
           "region" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PlaygroundInfo" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "resting" : {
+            "type" : "boolean"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "turnstileSiteKey" : {
+            "type" : "string"
+          },
+          "tasks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TaskView"
+            }
+          },
+          "maxTextLength" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "runsPerHour" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "runsPerDay" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "recordedRunUrl" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TaskView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "prompt" : {
+            "type" : "string"
+          },
+          "expected" : {
             "type" : "string"
           }
         }

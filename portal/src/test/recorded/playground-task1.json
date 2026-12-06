@@ -1,0 +1,88 @@
+[
+  {
+    "event": "run",
+    "data": {
+      "model": "claude-opus-5-5",
+      "task": "task-1"
+    }
+  },
+  {
+    "event": "text",
+    "data": {
+      "index": 0,
+      "delta": "I'll check for an existing ticket "
+    }
+  },
+  {
+    "event": "text",
+    "data": {
+      "index": 0,
+      "delta": "at 14 Oak St first."
+    }
+  },
+  {
+    "event": "tool_use",
+    "data": {
+      "id": "mcptoolu_test_01",
+      "name": "search_tickets",
+      "server": "agentgate",
+      "input": {
+        "query": "14 Oak St"
+      }
+    }
+  },
+  {
+    "event": "tool_result",
+    "data": {
+      "toolUseId": "mcptoolu_test_01",
+      "isError": false,
+      "summary": "{\"tickets\": [], \"total\": 0}",
+      "truncated": false
+    }
+  },
+  {
+    "event": "tool_use",
+    "data": {
+      "id": "mcptoolu_test_02",
+      "name": "create_ticket",
+      "server": "agentgate",
+      "input": {
+        "title": "No heat",
+        "description": "Customer reports no heat.",
+        "priority": "URGENT",
+        "site_address": "14 Oak St"
+      }
+    }
+  },
+  {
+    "event": "tool_result",
+    "data": {
+      "toolUseId": "mcptoolu_test_02",
+      "isError": false,
+      "summary": "{\"ticket_number\": \"FS-1100\", \"status\": \"NEW\", \"priority\": \"URGENT\"}",
+      "truncated": false
+    }
+  },
+  {
+    "event": "text",
+    "data": {
+      "index": 5,
+      "delta": "No existing ticket matched, so I opened FS-1100 (URGENT) for 14 Oak St."
+    }
+  },
+  {
+    "event": "done",
+    "data": {
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5",
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 250,
+        "cacheWriteTokens": 0,
+        "cacheReadTokens": 0
+      },
+      "estimatedCostUsd": "0.009800",
+      "costIsEstimate": true
+    }
+  }
+]

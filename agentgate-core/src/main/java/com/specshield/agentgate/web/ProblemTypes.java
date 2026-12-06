@@ -38,6 +38,13 @@ public final class ProblemTypes {
     public static final URI IDEMPOTENCY_IN_PROGRESS = of("idempotency-in-progress");
     public static final URI PAYLOAD_TOO_LARGE = of("payload-too-large");
     public static final URI TOO_MANY_REQUESTS = of("too-many-requests");
+    /** The playground spent its daily budget (B7): 429 until 00:00 UTC, with a link to the recorded run. */
+    public static final URI PLAYGROUND_RESTING = of("playground-resting");
+    /** The playground's human check (Cloudflare Turnstile) is missing or did not pass (B7). */
+    public static final URI VERIFICATION_FAILED = of("verification-failed");
+    /** The playground is switched off, or a service it needs (Turnstile, the token endpoint) did not answer (B7). */
+    public static final URI SERVICE_UNAVAILABLE = of("service-unavailable");
+
     public static final URI INTERNAL_ERROR = of("internal-error");
     public static final URI HTTP_ERROR = of("http-error");
 

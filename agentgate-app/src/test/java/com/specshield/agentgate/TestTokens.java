@@ -16,7 +16,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 
 /** Signs test tokens with a throwaway RSA key and publishes the matching JWK set (served by WireMock). */
-final class TestTokens {
+public final class TestTokens {
 
     static final String ISSUER = "http://test-issuer.invalid";
     static final String PUBLIC_URL = "https://agentgate.test.invalid";
@@ -26,7 +26,7 @@ final class TestTokens {
     private final RSAKey key;
     private final NimbusJwtEncoder encoder;
 
-    TestTokens() {
+    public TestTokens() {
         try {
             this.key = new RSAKeyGenerator(2048).keyID("test-only-key").generate();
         } catch (com.nimbusds.jose.JOSEException e) {
@@ -36,13 +36,13 @@ final class TestTokens {
     }
 
     /** The resource-server settings every app IT uses: issuer, JWK set at {@code jwksBaseUrl}, public URL. */
-    static void register(DynamicPropertyRegistry registry, java.util.function.Supplier<String> jwksBaseUrl) {
+    public static void register(DynamicPropertyRegistry registry, java.util.function.Supplier<String> jwksBaseUrl) {
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> ISSUER);
         registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", () -> jwksBaseUrl.get() + "/oauth2/jwks");
         registry.add("agentgate.security.public-url", () -> PUBLIC_URL);
     }
 
-    String jwkSetJson() {
+    public String jwkSetJson() {
         return new JWKSet(key.toPublicJWK()).toString();
     }
 

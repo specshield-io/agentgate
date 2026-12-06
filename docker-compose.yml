@@ -41,7 +41,7 @@ services:
       # Tokens carry this issuer; it is the URL clients on the host use. The app validates it (AGENTGATE_AUTH_ISSUER).
       AGENTGATE_AUTH_ISSUER: http://localhost:${AGENTGATE_AUTH_HTTP_PORT:-9000}
       # The app's public URL: tokens are issued for <url>/mcp or <url>/api (RFC 8707). Must match the app's setting.
-      AGENTGATE_PUBLIC_URL: http://127.0.0.1:${AGENTGATE_HTTP_PORT:-8080}
+      AGENTGATE_PUBLIC_URL: ${AGENTGATE_PUBLIC_URL:-http://127.0.0.1:${AGENTGATE_HTTP_PORT:-8080}}
       # Where the portal may receive codes (comma-separated). Add http://127.0.0.1:5173/callback for `npm run dev`.
       AGENTGATE_PORTAL_REDIRECT_URIS: ${AGENTGATE_PORTAL_REDIRECT_URIS:-http://127.0.0.1:${AGENTGATE_HTTP_PORT:-8080}/callback}
     ports:
@@ -73,7 +73,12 @@ services:
       # Signing keys are fetched over the compose network.
       AGENTGATE_AUTH_JWK_SET_URI: http://auth-server:9000/oauth2/jwks
       # Tokens must carry aud = <url>/mcp for /mcp and <url>/api for /api/**.
-      AGENTGATE_PUBLIC_URL: http://127.0.0.1:${AGENTGATE_HTTP_PORT:-8080}
+      AGENTGATE_PUBLIC_URL: ${AGENTGATE_PUBLIC_URL:-http://127.0.0.1:${AGENTGATE_HTTP_PORT:-8080}}
+      # The playground (B7) stays off unless you opt in; ANTHROPIC_API_KEY comes from your shell, never from a file.
+      # The Anthropic API connects to <AGENTGATE_PUBLIC_URL>/mcp, so it must be public (docs/playground-smoke-run.md).
+      AGENTGATE_PLAYGROUND_ENABLED: ${AGENTGATE_PLAYGROUND_ENABLED:-false}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AGENTGATE_PLAYGROUND_TOKEN_URI: http://auth-server:9000/oauth2/token
     ports:
       - "127.0.0.1:${AGENTGATE_HTTP_PORT:-8080}:8080"
     stop_grace_period: 30s

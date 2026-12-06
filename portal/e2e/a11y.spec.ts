@@ -25,6 +25,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(page.getByRole("button", { name: "Sign in with a demo persona" })).toBeVisible();
       expect(await seriousViolations(page), "sign-in").toEqual([]);
 
+      // Public, no sign-in. The compose stack runs it switched off, so no Turnstile script is loaded.
+      await page.goto("/playground");
+      await expect(page.getByRole("heading", { name: "Agent playground" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: /No heat at 14 Oak St/ })).toBeChecked();
+      expect(await seriousViolations(page), "playground").toEqual([]);
+      await page.goto("/");
+
       await signIn(page, PERSONA.requester);
       await page.getByRole("button", { name: "Raise request" }).click();
       await expect(page.getByText("Enter the site address.")).toBeVisible();

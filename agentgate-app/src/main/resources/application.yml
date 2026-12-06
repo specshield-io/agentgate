@@ -93,10 +93,58 @@ agentgate:
     calls-per-minute: ${AGENTGATE_MCP_CALLS_PER_MINUTE:30}
     writes-per-minute: ${AGENTGATE_MCP_WRITES_PER_MINUTE:5}
   demo:
-    # Seed the synthetic demo data set (2 tenants, 40 tickets) when the database is empty.
+    # Seed the synthetic demo data set (3 tenants, 53 tickets) when the database is empty.
     seed-on-startup: ${AGENTGATE_DEMO_SEED:true}
     # Empty and re-seed every table at 03:00 UTC, as the portal banner says. Off where data must persist.
     nightly-reset: ${AGENTGATE_DEMO_NIGHTLY_RESET:true}
+    # Empty and re-seed the playground's tenant (demo-public) every hour at minute 30 (ADR 0008).
+    public-reset: ${AGENTGATE_DEMO_PUBLIC_RESET:true}
+  # The agent playground (B7, ADR 0008): Claude with the MCP connector, on the public demo-public tenant only.
+  playground:
+    # Off unless switched on with an Anthropic API key from the environment (never from a file in the repository).
+    enabled: ${AGENTGATE_PLAYGROUND_ENABLED:false}
+    model: ${AGENTGATE_PLAYGROUND_MODEL:claude-opus-5-5}
+    api-key: ${ANTHROPIC_API_KEY:}
+    max-tokens: 4096
+    timeout: 60s
+    # The MCP endpoint the Anthropic API connects to, and the resource (aud) of the token it carries. It must be
+    # reachable from the internet: a local run cannot work against the real API.
+    mcp-url: ${AGENTGATE_PLAYGROUND_MCP_URL:${agentgate.security.public-url}/mcp}
+    token:
+      uri: ${AGENTGATE_PLAYGROUND_TOKEN_URI:http://localhost:9000/oauth2/token}
+      client-id: agentgate-playground
+      # Plain text here; the authorization server holds its {bcrypt} hash (AGENTGATE_PLAYGROUND_CLIENT_SECRET there).
+      client-secret: ${AGENTGATE_PLAYGROUND_TOKEN_CLIENT_SECRET:local-only-playground-secret-0001}
+    turnstile:
+      # Defaults: Cloudflare's documented test keys (always pass; only the dummy token XXXX.DUMMY.TOKEN.XXXX).
+      site-key: ${AGENTGATE_TURNSTILE_SITE_KEY:1x00000000000000000000AA}
+      secret: ${AGENTGATE_TURNSTILE_SECRET:1x0000000000000000000000000000000AA}
+    limits:
+      runs-per-hour: ${AGENTGATE_PLAYGROUND_RUNS_PER_HOUR:5}
+      runs-per-day: ${AGENTGATE_PLAYGROUND_RUNS_PER_DAY:20}
+      concurrent-runs: 3
+    # Estimated spend per UTC day; then 429 until 00:00 UTC. The Anthropic Console spend limit is the second wall.
+    daily-budget-usd: ${AGENTGATE_PLAYGROUND_DAILY_BUDGET_USD:1.00}
+    recorded-run-url: ${AGENTGATE_PLAYGROUND_RECORDED_RUN_URL:https://agentgate.labs.specshield.example/playground/recorded}
+    # US dollars per million tokens, list prices for the estimate (Claude API pricing, cached 2026-11-03). Fallback
+    # models are priced too: server-side fallback may re-run a declined request on them. Unknown models are charged
+    # at the highest rate of each kind.
+    prices:
+      claude-opus-5-5:
+        input-per-mtok: 4.00
+        output-per-mtok: 20.00
+        cache-write-per-mtok: 5.00
+        cache-read-per-mtok: 0.20
+      claude-opus-5:
+        input-per-mtok: 5.00
+        output-per-mtok: 25.00
+        cache-write-per-mtok: 6.25
+        cache-read-per-mtok: 0.50
+      claude-opus-4-8:
+        input-per-mtok: 5.00
+        output-per-mtok: 25.00
+        cache-write-per-mtok: 6.25
+        cache-read-per-mtok: 0.50
   # Set by the image build (Dockerfile ARG GIT_SHA); reported by GET /api/v1/meta.
   git-sha: ${AGENTGATE_GIT_SHA:unknown}
 
@@ -125,6 +173,14 @@ agentgate:
   security:
     public-url: ${AGENTGATE_PUBLIC_URL}
     allowed-origins: ${AGENTGATE_MCP_ALLOWED_ORIGINS:}
+  playground:
+    # No local or test defaults in prod: enabling the playground requires real values for each.
+    token:
+      uri: ${AGENTGATE_PLAYGROUND_TOKEN_URI:}
+      client-secret: ${AGENTGATE_PLAYGROUND_TOKEN_CLIENT_SECRET:}
+    turnstile:
+      site-key: ${AGENTGATE_TURNSTILE_SITE_KEY:}
+      secret: ${AGENTGATE_TURNSTILE_SECRET:}
 springdoc:
   swagger-ui:
     enabled: false
