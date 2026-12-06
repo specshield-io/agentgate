@@ -45,7 +45,7 @@ final class AgentResources {
     private static McpStatelessServerFeatures.SyncResourceSpecification text(McpSchema.Resource resource, String text) {
         return new McpStatelessServerFeatures.SyncResourceSpecification(
                 resource,
-                (context, request) -> new McpSchema.ReadResourceResult(
+                (_, _) -> new McpSchema.ReadResourceResult(
                         List.of(new McpSchema.TextResourceContents(resource.uri(), resource.mimeType(), text))));
     }
 

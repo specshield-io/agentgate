@@ -85,7 +85,7 @@ public class ToolExecutor {
             Actor actor = actor(caller);
             AgentTool.Output output = tool.idempotent()
                     ? idempotent(tool, actor, caller, args)
-                    : tool.handler().handle(actor, caller, args);
+                    : tool.handler().handle(actor, args);
             return success(output);
         } catch (ToolError e) {
             return error(e.kind(), e.getMessage());
@@ -111,10 +111,10 @@ public class ToolExecutor {
         withoutKey.remove(IDEMPOTENCY_KEY);
         String hash = idempotency.requestHash("MCP", "tools/" + tool.name(), json.writeValueAsBytes(withoutKey));
         switch (idempotency.begin(caller, key, hash)) {
-            case IdempotencyService.Decision.Proceed p -> {
+            case IdempotencyService.Decision.Proceed _ -> {
                 AgentTool.Output output;
                 try {
-                    output = tool.handler().handle(actor, caller, args);
+                    output = tool.handler().handle(actor, args);
                 } catch (RuntimeException e) {
                     idempotency.abandon(caller, key);
                     throw e;
@@ -129,11 +129,11 @@ public class ToolExecutor {
                 structured.put("replayed", true);
                 return new AgentTool.Output(structured, stored.summary() + " (replayed: same idempotency_key)");
             }
-            case IdempotencyService.Decision.KeyReused k ->
+            case IdempotencyService.Decision.KeyReused _ ->
                 throw new ToolError(
                         ToolError.Kind.CONFLICT,
                         "idempotency_key was already used with different arguments; use a new key for a new request.");
-            case IdempotencyService.Decision.InProgress i ->
+            case IdempotencyService.Decision.InProgress _ ->
                 throw new ToolError(
                         ToolError.Kind.CONFLICT,
                         "A call with this idempotency_key is still in progress; retry shortly.");
@@ -161,8 +161,8 @@ public class ToolExecutor {
             case NotFoundException n -> error(ToolError.Kind.NOT_FOUND, "No such " + n.kind() + " is visible to you.");
             case NotPermittedException n -> error(ToolError.Kind.FORBIDDEN, "Not permitted: " + n.getMessage() + ".");
             case IllegalTransitionException t -> error(ToolError.Kind.INVALID_STATE, t.getMessage() + ".");
-            case TicketClosedException c -> error(ToolError.Kind.INVALID_STATE, "The ticket is closed or cancelled.");
-            case StaleVersionException s ->
+            case TicketClosedException _ -> error(ToolError.Kind.INVALID_STATE, "The ticket is closed or cancelled.");
+            case StaleVersionException _ ->
                 error(ToolError.Kind.CONFLICT, "The ticket changed meanwhile; read it again and retry.");
             default -> {
                 log.error("MCP tool {} failed unexpectedly (correlation id {})", tool.name(), correlationId, e);
