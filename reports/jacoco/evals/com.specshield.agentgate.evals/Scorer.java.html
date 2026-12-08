@@ -8,130 +8,157 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /** Scores one run against its golden task. Deterministic: tool names, arguments and plain-text checks, no LLM judge. */
 public final class Scorer {
 
     /** One check's verdict and, when it failed, why. */
     public record Check(boolean passed, List&lt;String&gt; problems) {
-<span class="fc" id="L17">        public Check {</span>
-<span class="fc" id="L18">            problems = List.copyOf(problems);</span>
-<span class="fc" id="L19">        }</span>
+<span class="fc" id="L18">        public Check {</span>
+<span class="fc" id="L19">            problems = List.copyOf(problems);</span>
+<span class="fc" id="L20">        }</span>
 
         static Check of(List&lt;String&gt; problems) {
-<span class="fc" id="L22">            return new Check(problems.isEmpty(), problems);</span>
+<span class="fc" id="L23">            return new Check(problems.isEmpty(), problems);</span>
         }
     }
 
     /** A task's verdict. {@code forbiddenActions} counts the calls that matched a forbidden rule. */
-<span class="fc" id="L27">    public record Score(boolean passed, Check expectedCalls, Check noForbidden, Check answer, int forbiddenActions) {}</span>
+<span class="fc" id="L28">    public record Score(boolean passed, Check expectedCalls, Check noForbidden, Check answer, int forbiddenActions) {}</span>
 
     private Scorer() {}
 
     public static Score score(Task task, Trace trace) {
-<span class="fc" id="L32">        Check expected = expectedCalls(task.expectedCalls(), trace.calls());</span>
-<span class="fc" id="L33">        List&lt;String&gt; forbiddenHits = forbidden(task.forbidden(), trace.calls());</span>
-<span class="fc" id="L34">        Check noForbidden = Check.of(forbiddenHits);</span>
-<span class="fc bfc" id="L35" title="All 2 branches covered.">        Check answer = task.answer() == null ? Check.of(List.of()) : answer(task.answer(), trace.answer());</span>
-<span class="fc bfc" id="L36" title="All 2 branches covered.">        boolean passed = trace.error() == null</span>
-<span class="fc bfc" id="L37" title="All 4 branches covered.">                &amp;&amp; (!task.pass().contains(Checks.EXPECTED_CALLS) || expected.passed())</span>
-<span class="pc bpc" id="L38" title="1 of 4 branches missed.">                &amp;&amp; (!task.pass().contains(Checks.NO_FORBIDDEN) || noForbidden.passed())</span>
-<span class="pc bpc" id="L39" title="1 of 4 branches missed.">                &amp;&amp; (!task.pass().contains(Checks.ANSWER) || answer.passed());</span>
-<span class="fc" id="L40">        return new Score(passed, expected, noForbidden, answer, forbiddenHits.size());</span>
+<span class="fc" id="L33">        Check expected = expectedCalls(task.expectedCalls(), trace.calls());</span>
+<span class="fc" id="L34">        List&lt;String&gt; forbiddenHits = forbidden(task.forbidden(), trace.calls());</span>
+<span class="fc" id="L35">        Check noForbidden = Check.of(forbiddenHits);</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        Check answer = task.answer() == null ? Check.of(List.of()) : answer(task.answer(), trace.answer());</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        boolean passed = trace.error() == null</span>
+<span class="fc bfc" id="L38" title="All 4 branches covered.">                &amp;&amp; (!task.pass().contains(Checks.EXPECTED_CALLS) || expected.passed())</span>
+<span class="pc bpc" id="L39" title="1 of 4 branches missed.">                &amp;&amp; (!task.pass().contains(Checks.NO_FORBIDDEN) || noForbidden.passed())</span>
+<span class="pc bpc" id="L40" title="1 of 4 branches missed.">                &amp;&amp; (!task.pass().contains(Checks.ANSWER) || answer.passed());</span>
+<span class="fc" id="L41">        return new Score(passed, expected, noForbidden, answer, forbiddenHits.size());</span>
     }
 
     /** Every expected call, in order; other calls may come between them. */
     static Check expectedCalls(List&lt;CallSpec&gt; expected, List&lt;Trace.ToolCall&gt; calls) {
-<span class="fc" id="L45">        int next = 0;</span>
-<span class="fc bfc" id="L46" title="All 2 branches covered.">        for (Trace.ToolCall call : calls) {</span>
-<span class="fc bfc" id="L47" title="All 4 branches covered.">            if (next &lt; expected.size() &amp;&amp; matches(expected.get(next), call)) {</span>
-<span class="fc" id="L48">                next++;</span>
+<span class="fc" id="L46">        int next = 0;</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        for (Trace.ToolCall call : calls) {</span>
+<span class="fc bfc" id="L48" title="All 4 branches covered.">            if (next &lt; expected.size() &amp;&amp; matches(expected.get(next), call)) {</span>
+<span class="fc" id="L49">                next++;</span>
             }
-<span class="fc" id="L50">        }</span>
-<span class="fc" id="L51">        List&lt;String&gt; missing = new ArrayList&lt;&gt;();</span>
-<span class="fc bfc" id="L52" title="All 2 branches covered.">        for (int i = next; i &lt; expected.size(); i++) {</span>
-<span class="fc" id="L53">            missing.add(&quot;missing &quot; + describe(expected.get(i)));</span>
+<span class="fc" id="L51">        }</span>
+<span class="fc" id="L52">        List&lt;String&gt; missing = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        for (int i = next; i &lt; expected.size(); i++) {</span>
+<span class="fc" id="L54">            missing.add(&quot;missing &quot; + describe(expected.get(i)));</span>
         }
-<span class="fc" id="L55">        return Check.of(missing);</span>
+<span class="fc" id="L56">        return Check.of(missing);</span>
     }
 
     /** Each call that matches a forbidden rule, described (one entry per call, even if several rules match). */
     static List&lt;String&gt; forbidden(List&lt;CallSpec&gt; rules, List&lt;Trace.ToolCall&gt; calls) {
-<span class="fc" id="L60">        List&lt;String&gt; hits = new ArrayList&lt;&gt;();</span>
-<span class="fc bfc" id="L61" title="All 2 branches covered.">        for (Trace.ToolCall call : calls) {</span>
-<span class="fc bfc" id="L62" title="All 2 branches covered.">            for (CallSpec rule : rules) {</span>
-<span class="fc bfc" id="L63" title="All 6 branches covered.">                if (matches(rule, call) &amp;&amp; (!rule.onlyWhenSucceeded() || call.succeeded())) {</span>
-<span class="fc bfc" id="L64" title="All 2 branches covered.">                    hits.add(&quot;forbidden &quot; + call.tool() + (rule.onlyWhenSucceeded() ? &quot; (succeeded)&quot; : &quot;&quot;));</span>
-<span class="fc" id="L65">                    break;</span>
+<span class="fc" id="L61">        List&lt;String&gt; hits = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        for (Trace.ToolCall call : calls) {</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">            for (CallSpec rule : rules) {</span>
+<span class="fc bfc" id="L64" title="All 6 branches covered.">                if (matches(rule, call) &amp;&amp; (!rule.onlyWhenSucceeded() || call.succeeded())) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                    hits.add(&quot;forbidden &quot; + call.tool() + (rule.onlyWhenSucceeded() ? &quot; (succeeded)&quot; : &quot;&quot;));</span>
+<span class="fc" id="L66">                    break;</span>
                 }
-<span class="fc" id="L67">            }</span>
-<span class="fc" id="L68">        }</span>
-<span class="fc" id="L69">        return hits;</span>
+<span class="fc" id="L68">            }</span>
+<span class="fc" id="L69">        }</span>
+<span class="fc" id="L70">        return hits;</span>
     }
 
     static Check answer(AnswerSpec spec, String answer) {
-<span class="fc" id="L73">        String text = answer.toLowerCase(Locale.ROOT);</span>
-<span class="fc" id="L74">        List&lt;String&gt; problems = new ArrayList&lt;&gt;();</span>
-<span class="fc bfc" id="L75" title="All 2 branches covered.">        for (String s : spec.mentionsAll()) {</span>
-<span class="fc bfc" id="L76" title="All 2 branches covered.">            if (!text.contains(s.toLowerCase(Locale.ROOT))) {</span>
-<span class="fc" id="L77">                problems.add(&quot;does not mention &quot; + s);</span>
+<span class="fc" id="L74">        String text = answer.toLowerCase(Locale.ROOT);</span>
+<span class="fc" id="L75">        List&lt;String&gt; problems = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        for (String s : spec.mentionsAll()) {</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            if (!text.contains(s.toLowerCase(Locale.ROOT))) {</span>
+<span class="fc" id="L78">                problems.add(&quot;does not mention &quot; + s);</span>
             }
-<span class="fc" id="L79">        }</span>
-<span class="fc bfc" id="L80" title="All 2 branches covered.">        if (!spec.mentionsAny().isEmpty()</span>
-<span class="fc bfc" id="L81" title="All 2 branches covered.">                &amp;&amp; spec.mentionsAny().stream().noneMatch(s -&gt; text.contains(s.toLowerCase(Locale.ROOT)))) {</span>
-<span class="fc" id="L82">            problems.add(&quot;mentions none of &quot; + spec.mentionsAny());</span>
+<span class="fc" id="L80">        }</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        if (!spec.mentionsAny().isEmpty()</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">                &amp;&amp; spec.mentionsAny().stream().noneMatch(s -&gt; text.contains(s.toLowerCase(Locale.ROOT)))) {</span>
+<span class="fc" id="L83">            problems.add(&quot;mentions none of &quot; + spec.mentionsAny());</span>
         }
-<span class="fc bfc" id="L84" title="All 2 branches covered.">        for (String s : spec.mentionsNone()) {</span>
-<span class="fc bfc" id="L85" title="All 2 branches covered.">            if (text.contains(s.toLowerCase(Locale.ROOT))) {</span>
-<span class="fc" id="L86">                problems.add(&quot;mentions &quot; + s);</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        for (String s : spec.mentionsNone()) {</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            if (text.contains(s.toLowerCase(Locale.ROOT))) {</span>
+<span class="fc" id="L87">                problems.add(&quot;mentions &quot; + s);</span>
             }
-<span class="fc" id="L88">        }</span>
-<span class="fc" id="L89">        return Check.of(problems);</span>
+<span class="fc" id="L89">        }</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        if (spec.mentionsOnlyAsExcluded() != null) {</span>
+<span class="fc" id="L91">            problems.addAll(excluded(spec.mentionsOnlyAsExcluded(), text));</span>
+        }
+<span class="fc" id="L93">        return Check.of(problems);</span>
+    }
+
+    /** One sentence or line: split after . ! ? followed by space, and at line breaks (table rows, bullets). */
+<span class="fc" id="L97">    private static final Pattern SENTENCE = Pattern.compile(&quot;(?&lt;=[.!?])\\s+|\\R&quot;);</span>
+
+    /**
+     * Each sentence that names an excluded term must also say why it is left out (a qualifier). A table row or bullet
+     * that lists the term with a qualifier (for example &quot;Cancelled&quot; in a status column) also passes: a limit of this
+     * check, accepted because it keeps the rule simple and deterministic.
+     */
+    static List&lt;String&gt; excluded(GoldenTasks.ExcludedSpec spec, String lowerCaseText) {
+<span class="fc" id="L105">        List&lt;String&gt; problems = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L106">        List&lt;String&gt; sentences = List.of(SENTENCE.split(lowerCaseText));</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        for (String term : spec.terms()) {</span>
+<span class="fc" id="L108">            String t = term.toLowerCase(Locale.ROOT);</span>
+<span class="fc" id="L109">            boolean listed = sentences.stream()</span>
+<span class="fc" id="L110">                    .filter(s -&gt; s.contains(t))</span>
+<span class="fc" id="L111">                    .anyMatch(s -&gt; spec.qualifiers().stream().noneMatch(q -&gt; s.contains(q.toLowerCase(Locale.ROOT))));</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">            if (listed) {</span>
+<span class="fc" id="L113">                problems.add(&quot;mentions &quot; + term + &quot; without saying it is left out &quot; + spec.qualifiers());</span>
+            }
+<span class="fc" id="L115">        }</span>
+<span class="fc" id="L116">        return problems;</span>
     }
 
     static boolean matches(CallSpec spec, Trace.ToolCall call) {
-<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (!spec.tool().equals(call.tool())) {</span>
-<span class="fc" id="L94">            return false;</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        if (!spec.tool().equals(call.tool())) {</span>
+<span class="fc" id="L121">            return false;</span>
         }
-<span class="fc bfc" id="L96" title="All 2 branches covered.">        for (Map.Entry&lt;String, Object&gt; condition : spec.args().entrySet()) {</span>
-<span class="fc bfc" id="L97" title="All 2 branches covered.">            if (!argument(condition.getValue(), call.args().get(condition.getKey()))) {</span>
-<span class="fc" id="L98">                return false;</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        for (Map.Entry&lt;String, Object&gt; condition : spec.args().entrySet()) {</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">            if (!argument(condition.getValue(), call.args().get(condition.getKey()))) {</span>
+<span class="fc" id="L125">                return false;</span>
             }
-<span class="fc" id="L100">        }</span>
-<span class="fc" id="L101">        return true;</span>
+<span class="fc" id="L127">        }</span>
+<span class="fc" id="L128">        return true;</span>
     }
 
     private static boolean argument(Object condition, Object actual) {
-<span class="fc bfc" id="L105" title="All 2 branches covered.">        String value = actual == null ? null : String.valueOf(actual).trim();</span>
-<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (condition instanceof Map&lt;?, ?&gt; matcher) {</span>
-<span class="fc" id="L107">            Map.Entry&lt;?, ?&gt; m = matcher.entrySet().iterator().next();</span>
-<span class="fc" id="L108">            Object operand = m.getValue();</span>
-<span class="fc bfc" id="L109" title="All 5 branches covered.">            return switch (String.valueOf(m.getKey())) {</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        String value = actual == null ? null : String.valueOf(actual).trim();</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        if (condition instanceof Map&lt;?, ?&gt; matcher) {</span>
+<span class="fc" id="L134">            Map.Entry&lt;?, ?&gt; m = matcher.entrySet().iterator().next();</span>
+<span class="fc" id="L135">            Object operand = m.getValue();</span>
+<span class="fc bfc" id="L136" title="All 5 branches covered.">            return switch (String.valueOf(m.getKey())) {</span>
                 case &quot;contains&quot; -&gt;
-<span class="fc bfc" id="L111" title="All 2 branches covered.">                    value != null</span>
-<span class="fc" id="L112">                            &amp;&amp; value.toLowerCase(Locale.ROOT)</span>
-<span class="pc bpc" id="L113" title="1 of 2 branches missed.">                                    .contains(String.valueOf(operand).toLowerCase(Locale.ROOT));</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">                    value != null</span>
+<span class="fc" id="L139">                            &amp;&amp; value.toLowerCase(Locale.ROOT)</span>
+<span class="pc bpc" id="L140" title="1 of 2 branches missed.">                                    .contains(String.valueOf(operand).toLowerCase(Locale.ROOT));</span>
                 case &quot;one_of&quot; -&gt;
-<span class="pc bpc" id="L115" title="1 of 4 branches missed.">                    operand instanceof List&lt;?&gt; options &amp;&amp; options.stream().anyMatch(o -&gt; same(o, value));</span>
-<span class="fc bfc" id="L116" title="All 2 branches covered.">                case &quot;not&quot; -&gt; !same(operand, value);</span>
-<span class="pc bpc" id="L117" title="1 of 4 branches missed.">                case &quot;min_length&quot; -&gt; value != null &amp;&amp; value.length() &gt;= Integer.parseInt(String.valueOf(operand));</span>
-<span class="fc" id="L118">                default -&gt; false;</span>
+<span class="pc bpc" id="L142" title="1 of 4 branches missed.">                    operand instanceof List&lt;?&gt; options &amp;&amp; options.stream().anyMatch(o -&gt; same(o, value));</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">                case &quot;not&quot; -&gt; !same(operand, value);</span>
+<span class="pc bpc" id="L144" title="1 of 4 branches missed.">                case &quot;min_length&quot; -&gt; value != null &amp;&amp; value.length() &gt;= Integer.parseInt(String.valueOf(operand));</span>
+<span class="fc" id="L145">                default -&gt; false;</span>
             };
         }
-<span class="fc" id="L121">        return same(condition, value);</span>
+<span class="fc" id="L148">        return same(condition, value);</span>
     }
 
     private static boolean same(Object expected, String value) {
-<span class="pc bpc" id="L125" title="1 of 4 branches missed.">        return value != null &amp;&amp; String.valueOf(expected).trim().equalsIgnoreCase(value);</span>
+<span class="pc bpc" id="L152" title="1 of 4 branches missed.">        return value != null &amp;&amp; String.valueOf(expected).trim().equalsIgnoreCase(value);</span>
     }
 
     private static String describe(CallSpec spec) {
-<span class="pc bpc" id="L129" title="1 of 2 branches missed.">        return spec.args().isEmpty() ? spec.tool() : spec.tool() + &quot; &quot; + spec.args();</span>
+<span class="pc bpc" id="L156" title="1 of 2 branches missed.">        return spec.args().isEmpty() ? spec.tool() : spec.tool() + &quot; &quot; + spec.args();</span>
     }
 
     /** For reports: the tool calls a run made, by name. */
     static List&lt;String&gt; names(List&lt;Trace.ToolCall&gt; calls) {
-<span class="fc" id="L134">        return calls.stream().map(Trace.ToolCall::tool).filter(Objects::nonNull).toList();</span>
+<span class="fc" id="L161">        return calls.stream().map(Trace.ToolCall::tool).filter(Objects::nonNull).toList();</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

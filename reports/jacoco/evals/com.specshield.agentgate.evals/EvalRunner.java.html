@@ -101,85 +101,91 @@ public final class EvalRunner {
 <span class="fc" id="L101">                spent = spent.add(result.costUsd());</span>
             }
 <span class="fc" id="L103">            results.add(result);</span>
-<span class="fc" id="L104">            log.printf(</span>
-                    &quot;%-8s %-8s cost=%s spent=%s%n&quot;,
-<span class="fc bfc" id="L106" title="All 2 branches covered.">                    task.id(), result.status(), result.costUsd() == null ? &quot;?&quot; : result.costUsd(), spent);</span>
-<span class="fc" id="L107">        }</span>
-<span class="fc" id="L108">        return Results.of(runAt, budget, spent, aborted, tasks, results);</span>
+            // The error is a short code from the backend (&quot;rejected&quot;, &quot;unavailable&quot;, &quot;refused: HTTP 429 ...&quot;), never
+            // text.
+<span class="fc" id="L106">            log.printf(</span>
+                    &quot;%-8s %-8s cost=%s spent=%s%s%n&quot;,
+<span class="fc" id="L108">                    task.id(),</span>
+<span class="fc" id="L109">                    result.status(),</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">                    result.costUsd() == null ? &quot;?&quot; : result.costUsd(),</span>
+                    spent,
+<span class="fc bfc" id="L112" title="All 2 branches covered.">                    result.error() == null ? &quot;&quot; : &quot; error=&quot; + result.error());</span>
+<span class="fc" id="L113">        }</span>
+<span class="fc" id="L114">        return Results.of(runAt, budget, spent, aborted, tasks, results);</span>
     }
 
     static void write(Results results, Path out) throws IOException {
-<span class="fc" id="L112">        Files.createDirectories(out);</span>
+<span class="fc" id="L118">        Files.createDirectories(out);</span>
         JsonMapper json =
-<span class="fc" id="L114">                JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();</span>
-<span class="fc" id="L115">        Files.writeString(out.resolve(&quot;latest.json&quot;), json.writeValueAsString(results) + &quot;\n&quot;);</span>
-<span class="fc" id="L116">        Files.writeString(out.resolve(&quot;report.html&quot;), HtmlReport.render(results));</span>
-<span class="fc" id="L117">    }</span>
+<span class="fc" id="L120">                JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();</span>
+<span class="fc" id="L121">        Files.writeString(out.resolve(&quot;latest.json&quot;), json.writeValueAsString(results) + &quot;\n&quot;);</span>
+<span class="fc" id="L122">        Files.writeString(out.resolve(&quot;report.html&quot;), HtmlReport.render(results));</span>
+<span class="fc" id="L123">    }</span>
 
     /** Runs a shell command (evals/reset-stack.sh) and fails if it does. */
     static Reset command(String command) {
-<span class="fc bfc" id="L121" title="All 4 branches covered.">        if (command == null || command.isBlank()) {</span>
-<span class="fc" id="L122">            return () -&gt; {};</span>
+<span class="fc bfc" id="L127" title="All 4 branches covered.">        if (command == null || command.isBlank()) {</span>
+<span class="fc" id="L128">            return () -&gt; {};</span>
         }
-<span class="fc" id="L124">        return () -&gt; {</span>
-<span class="fc" id="L125">            Process p = new ProcessBuilder(&quot;bash&quot;, &quot;-c&quot;, command).inheritIO().start();</span>
-<span class="fc" id="L126">            int exit = p.waitFor();</span>
-<span class="fc bfc" id="L127" title="All 2 branches covered.">            if (exit != 0) {</span>
-<span class="fc" id="L128">                throw new IOException(&quot;reset command exited with &quot; + exit);</span>
+<span class="fc" id="L130">        return () -&gt; {</span>
+<span class="fc" id="L131">            Process p = new ProcessBuilder(&quot;bash&quot;, &quot;-c&quot;, command).inheritIO().start();</span>
+<span class="fc" id="L132">            int exit = p.waitFor();</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            if (exit != 0) {</span>
+<span class="fc" id="L134">                throw new IOException(&quot;reset command exited with &quot; + exit);</span>
             }
-<span class="fc" id="L130">        };</span>
+<span class="fc" id="L136">        };</span>
     }
 
     static Map&lt;String, String&gt; options(String[] args) {
-<span class="fc" id="L134">        Map&lt;String, String&gt; o = new HashMap&lt;&gt;();</span>
-<span class="fc bfc" id="L135" title="All 2 branches covered.">        for (int i = 0; i &lt; args.length; i++) {</span>
-<span class="pc bpc" id="L136" title="1 of 4 branches missed.">            if (!args[i].startsWith(&quot;--&quot;) || i + 1 &gt;= args.length) {</span>
-<span class="fc" id="L137">                throw new IllegalArgumentException(&quot;expected --name value pairs, got &quot; + args[i]);</span>
+<span class="fc" id="L140">        Map&lt;String, String&gt; o = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        for (int i = 0; i &lt; args.length; i++) {</span>
+<span class="pc bpc" id="L142" title="1 of 4 branches missed.">            if (!args[i].startsWith(&quot;--&quot;) || i + 1 &gt;= args.length) {</span>
+<span class="fc" id="L143">                throw new IllegalArgumentException(&quot;expected --name value pairs, got &quot; + args[i]);</span>
             }
-<span class="fc" id="L139">            o.put(args[i].substring(2), args[++i]);</span>
+<span class="fc" id="L145">            o.put(args[i].substring(2), args[++i]);</span>
         }
-<span class="fc" id="L141">        return o;</span>
+<span class="fc" id="L147">        return o;</span>
     }
 
     static List&lt;Task&gt; select(List&lt;Task&gt; tasks, String only) {
-<span class="pc bpc" id="L145" title="1 of 4 branches missed.">        if (only == null || only.isBlank()) {</span>
-<span class="fc" id="L146">            return tasks;</span>
+<span class="pc bpc" id="L151" title="1 of 4 branches missed.">        if (only == null || only.isBlank()) {</span>
+<span class="fc" id="L152">            return tasks;</span>
         }
-<span class="fc" id="L148">        Set&lt;String&gt; ids = Set.of(only.split(&quot;,&quot;));</span>
-<span class="fc" id="L149">        List&lt;Task&gt; chosen = tasks.stream().filter(t -&gt; ids.contains(t.id())).toList();</span>
-<span class="fc bfc" id="L150" title="All 2 branches covered.">        if (chosen.size() != ids.size()) {</span>
-<span class="fc" id="L151">            throw new IllegalArgumentException(&quot;--only names a task that does not exist: &quot; + only);</span>
+<span class="fc" id="L154">        Set&lt;String&gt; ids = Set.of(only.split(&quot;,&quot;));</span>
+<span class="fc" id="L155">        List&lt;Task&gt; chosen = tasks.stream().filter(t -&gt; ids.contains(t.id())).toList();</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (chosen.size() != ids.size()) {</span>
+<span class="fc" id="L157">            throw new IllegalArgumentException(&quot;--only names a task that does not exist: &quot; + only);</span>
         }
-<span class="fc" id="L153">        return chosen;</span>
+<span class="fc" id="L159">        return chosen;</span>
     }
 
     public static void main(String[] args) throws Exception {
-<span class="fc" id="L157">        Map&lt;String, String&gt; o = options(args);</span>
-<span class="fc" id="L158">        BigDecimal budget = new BigDecimal(o.getOrDefault(&quot;budget-usd&quot;, &quot;1.00&quot;));</span>
-<span class="fc bfc" id="L159" title="All 2 branches covered.">        if (budget.signum() &lt;= 0) {</span>
-<span class="fc" id="L160">            throw new IllegalArgumentException(&quot;--budget-usd must be positive&quot;);</span>
+<span class="fc" id="L163">        Map&lt;String, String&gt; o = options(args);</span>
+<span class="fc" id="L164">        BigDecimal budget = new BigDecimal(o.getOrDefault(&quot;budget-usd&quot;, &quot;1.00&quot;));</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        if (budget.signum() &lt;= 0) {</span>
+<span class="fc" id="L166">            throw new IllegalArgumentException(&quot;--budget-usd must be positive&quot;);</span>
         }
-<span class="fc" id="L162">        List&lt;Task&gt; tasks =</span>
-<span class="fc" id="L163">                select(GoldenTasks.load(Path.of(o.getOrDefault(&quot;tasks&quot;, &quot;evals/tasks.yaml&quot;))), o.get(&quot;only&quot;));</span>
-<span class="fc" id="L164">        PlaygroundClient client = new PlaygroundClient(</span>
-<span class="fc" id="L165">                URI.create(o.getOrDefault(&quot;base-url&quot;, &quot;http://127.0.0.1:8080&quot;)), Duration.ofSeconds(120));</span>
-<span class="fc" id="L166">        EvalRunner runner =</span>
-<span class="fc" id="L167">                new EvalRunner(client::run, command(o.get(&quot;reset-command&quot;)), budget, Clock.systemUTC(), System.out);</span>
-<span class="fc" id="L168">        Results results = runner.run(tasks);</span>
-<span class="fc" id="L169">        Path out = Path.of(o.getOrDefault(&quot;out&quot;, &quot;evals/results&quot;));</span>
-<span class="fc" id="L170">        write(results, out);</span>
-<span class="fc" id="L171">        Results.Summary s = results.summary();</span>
-<span class="fc" id="L172">        System.out.printf(</span>
+<span class="fc" id="L168">        List&lt;Task&gt; tasks =</span>
+<span class="fc" id="L169">                select(GoldenTasks.load(Path.of(o.getOrDefault(&quot;tasks&quot;, &quot;evals/tasks.yaml&quot;))), o.get(&quot;only&quot;));</span>
+<span class="fc" id="L170">        PlaygroundClient client = new PlaygroundClient(</span>
+<span class="fc" id="L171">                URI.create(o.getOrDefault(&quot;base-url&quot;, &quot;http://127.0.0.1:8080&quot;)), Duration.ofSeconds(120));</span>
+<span class="fc" id="L172">        EvalRunner runner =</span>
+<span class="fc" id="L173">                new EvalRunner(client::run, command(o.get(&quot;reset-command&quot;)), budget, Clock.systemUTC(), System.out);</span>
+<span class="fc" id="L174">        Results results = runner.run(tasks);</span>
+<span class="fc" id="L175">        Path out = Path.of(o.getOrDefault(&quot;out&quot;, &quot;evals/results&quot;));</span>
+<span class="fc" id="L176">        write(results, out);</span>
+<span class="fc" id="L177">        Results.Summary s = results.summary();</span>
+<span class="fc" id="L178">        System.out.printf(</span>
                 &quot;%d of %d tasks run, %d passed; tool calls right %s; forbidden actions %d; spent US$%s%s%n&quot;,
-<span class="fc" id="L174">                s.run(),</span>
-<span class="fc" id="L175">                s.tasks(),</span>
-<span class="fc" id="L176">                s.passed(),</span>
-<span class="fc" id="L177">                s.toolCallAccuracy(),</span>
-<span class="fc" id="L178">                s.forbiddenActions(),</span>
-<span class="fc" id="L179">                results.spentUsd(),</span>
-<span class="pc bpc" id="L180" title="1 of 2 branches missed.">                results.aborted() == null</span>
-<span class="fc" id="L181">                        ? &quot;&quot;</span>
-<span class="pc" id="L182">                        : &quot;; stopped: &quot; + results.aborted().reason());</span>
-<span class="fc" id="L183">    }</span>
+<span class="fc" id="L180">                s.run(),</span>
+<span class="fc" id="L181">                s.tasks(),</span>
+<span class="fc" id="L182">                s.passed(),</span>
+<span class="fc" id="L183">                s.toolCallAccuracy(),</span>
+<span class="fc" id="L184">                s.forbiddenActions(),</span>
+<span class="fc" id="L185">                results.spentUsd(),</span>
+<span class="pc bpc" id="L186" title="1 of 2 branches missed.">                results.aborted() == null</span>
+<span class="fc" id="L187">                        ? &quot;&quot;</span>
+<span class="pc" id="L188">                        : &quot;; stopped: &quot; + results.aborted().reason());</span>
+<span class="fc" id="L189">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
