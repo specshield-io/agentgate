@@ -3,38 +3,59 @@ package com.specshield.agentgate.auth.clients;
 import com.specshield.agentgate.auth.config.AuthProperties;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetAddress;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.http.Header;
+import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.util.Timeout;
 
 /**
- * Fetches client metadata documents over HTTPS with SSRF limits: https on the default port only, every resolved
- * address must be public ({@link PublicAddressGuard}), no redirects, short timeouts and a size cap.
+ * Fetches client metadata documents over HTTPS with SSRF limits: https on the default port only, no redirects, no
+ * proxy, short timeouts and a size cap.
  *
- * <p>Known limitation: the address check and the connection resolve the name separately, so a DNS rebinding attacker
- * could still win the race. Timeouts, the size cap, https-only and no redirects bound what that can reach.
+ * <p>The host name is resolved exactly once, by {@link PublicAddressResolver}: the fetch is refused unless every address
+ * is public, and the connection goes only to those checked addresses. A DNS answer that changes between the check and
+ * the connection (DNS rebinding) therefore cannot redirect the fetch to an internal address. TLS still verifies the
+ * certificate against the host name in the URL.
  */
-public class HttpsMetadataFetcher implements MetadataFetcher {
+public class HttpsMetadataFetcher implements MetadataFetcher, AutoCloseable {
 
     private static final Pattern MAX_AGE = Pattern.compile("max-age=(\\d{1,9})(?!\\d)");
 
-    private final HttpClient http;
-    private final Duration timeout;
+    private final CloseableHttpClient http;
     private final int maxBytes;
 
     public HttpsMetadataFetcher(AuthProperties.ClientMetadataDocuments settings) {
-        this.timeout = settings.timeout();
+        this(settings, new PublicAddressResolver());
+    }
+
+    HttpsMetadataFetcher(AuthProperties.ClientMetadataDocuments settings, PublicAddressResolver resolver) {
         this.maxBytes = settings.maxBytes();
-        this.http = HttpClient.newBuilder()
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .connectTimeout(timeout)
+        Timeout timeout = Timeout.of(settings.timeout());
+        this.http = HttpClients.custom()
+                .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
+                        .setDnsResolver(resolver)
+                        .setDefaultConnectionConfig(ConnectionConfig.custom()
+                                .setConnectTimeout(timeout)
+                                .setSocketTimeout(timeout)
+                                .build())
+                        .build())
+                .setDefaultRequestConfig(
+                        RequestConfig.custom().setResponseTimeout(timeout).build())
+                .disableRedirectHandling()
+                .disableAutomaticRetries()
+                .disableCookieManagement()
+                .disableAuthCaching()
                 .build();
     }
 
@@ -43,38 +64,33 @@ public class HttpsMetadataFetcher implements MetadataFetcher {
         if (!"https".equals(url.getScheme()) || (url.getPort() != -1 && url.getPort() != 443)) {
             throw new IOException("only https on port 443");
         }
-        for (InetAddress address : InetAddress.getAllByName(url.getHost())) {
-            if (!PublicAddressGuard.isPublic(address)) {
-                throw new IOException("metadata host does not resolve to a public address");
+        HttpGet request = new HttpGet(url);
+        request.setHeader("Accept", "application/json");
+        return http.execute(request, response -> {
+            if (response.getCode() != 200) {
+                throw new IOException("metadata document answered " + response.getCode());
             }
-        }
-        HttpRequest request = HttpRequest.newBuilder(url)
-                .timeout(timeout)
-                .header("Accept", "application/json")
-                .GET()
-                .build();
-        HttpResponse<InputStream> response;
-        try {
-            response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("interrupted", e);
-        }
-        try (InputStream body = response.body()) {
-            if (response.statusCode() != 200) {
-                throw new IOException("metadata document answered " + response.statusCode());
-            }
-            String type = response.headers().firstValue("Content-Type").orElse("application/json");
+            Header contentType = response.getFirstHeader("Content-Type");
+            String type = contentType == null ? "application/json" : contentType.getValue();
             if (!type.toLowerCase(Locale.ROOT).contains("json")) {
                 throw new IOException("metadata document is not JSON");
             }
-            byte[] bytes = body.readNBytes(maxBytes + 1);
+            HttpEntity entity = response.getEntity();
+            byte[] bytes;
+            try (InputStream body = entity == null ? InputStream.nullInputStream() : entity.getContent()) {
+                bytes = body.readNBytes(maxBytes + 1);
+            }
             if (bytes.length > maxBytes) {
                 throw new IOException("metadata document larger than " + maxBytes + " bytes");
             }
-            return new Fetched(
-                    bytes, maxAge(response.headers().firstValue("Cache-Control").orElse("")));
-        }
+            Header cacheControl = response.getFirstHeader("Cache-Control");
+            return new Fetched(bytes, maxAge(cacheControl == null ? "" : cacheControl.getValue()));
+        });
+    }
+
+    @Override
+    public void close() throws IOException {
+        http.close();
     }
 
     static Optional<Duration> maxAge(String cacheControl) {

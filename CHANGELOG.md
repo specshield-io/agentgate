@@ -5,7 +5,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Client metadata document fetches can no longer be redirected to an internal address by DNS rebinding: the host is
+  resolved once, every address must be public, and the connection goes only to the checked addresses (Apache
+  HttpClient 5 with `PublicAddressResolver`). Previously the address check and the connection resolved separately.
+
 ### Fixed
+
+- CodeQL findings: the evals' reset command runs `/bin/bash` by absolute path; a test helper rejects an odd number of
+  arguments; the playground's continuation loop states its real bound; a defensive null check and two number
+  parses that could not fail now say so; unused pattern variables use `_`.
 
 - Evals scoring (sum-01): a correct answer that named FS-1010 and FS-1011 only to say they were left out (cancelled,
   closed) failed `mentions_none`. The task now uses the new answer check `mentions_only_as_excluded`: such a term may

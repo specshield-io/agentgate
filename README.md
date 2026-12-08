@@ -393,8 +393,11 @@ What it is **not**, honestly:
   keys. A restart signs everyone out and rotates keys. A real deployment needs a persistent store.
 - **Demo sign-in is shared personas with one password.** A real system would use the company's identity provider with
   MFA.
-- **Client ID Metadata Documents are fetched from client-supplied HTTPS URLs.** The fetcher validates them, and
-  CodeQL flags the fetch as a potential server-side request forgery; those alerts are open and under review.
+- **Client ID Metadata Documents are fetched from client-supplied HTTPS URLs**, as the MCP authorization
+  specification requires. The fetcher resolves the host once, refuses it unless every address is public, and connects
+  only to those checked addresses (no DNS rebinding window), over https on port 443, with no redirects, no proxy, short
+  timeouts and a size cap. CodeQL's request-forgery rule still flags the fetch because the URL comes from the client;
+  those two alerts are dismissed as "won't fix" with this reason.
 - **The ZAP API scan is unauthenticated**, and there has been no red-team hour (section 8).
 - **Masking is pattern-based**: emails and phone numbers. Names, street addresses and free-form secrets in ticket text
   reach the agent inside the untrusted envelope.

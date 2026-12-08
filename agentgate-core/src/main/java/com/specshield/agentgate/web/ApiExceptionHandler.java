@@ -203,11 +203,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     static URI typeFor(Exception ex, int status) {
         return switch (ex) {
-            case MissingRequestHeaderException ignored -> ProblemTypes.MISSING_HEADER;
-            case NoResourceFoundException ignored -> ProblemTypes.NOT_FOUND;
-            case HttpRequestMethodNotSupportedException ignored -> ProblemTypes.METHOD_NOT_ALLOWED;
-            case HttpMediaTypeNotSupportedException ignored -> ProblemTypes.UNSUPPORTED_MEDIA_TYPE;
-            case HttpMediaTypeNotAcceptableException ignored -> ProblemTypes.NOT_ACCEPTABLE;
+            case MissingRequestHeaderException _ -> ProblemTypes.MISSING_HEADER;
+            case NoResourceFoundException _ -> ProblemTypes.NOT_FOUND;
+            case HttpRequestMethodNotSupportedException _ -> ProblemTypes.METHOD_NOT_ALLOWED;
+            case HttpMediaTypeNotSupportedException _ -> ProblemTypes.UNSUPPORTED_MEDIA_TYPE;
+            case HttpMediaTypeNotAcceptableException _ -> ProblemTypes.NOT_ACCEPTABLE;
             default -> ProblemTypes.forStatus(status);
         };
     }

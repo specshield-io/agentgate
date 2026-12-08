@@ -141,7 +141,7 @@ public final class Scorer {
                 case "one_of" ->
                     operand instanceof List<?> options && options.stream().anyMatch(o -> same(o, value));
                 case "not" -> !same(operand, value);
-                case "min_length" -> value != null && value.length() >= Integer.parseInt(String.valueOf(operand));
+                case "min_length" -> value != null && value.length() >= minLength(operand);
                 default -> false;
             };
         }
@@ -159,5 +159,14 @@ public final class Scorer {
     /** For reports: the tool calls a run made, by name. */
     static List<String> names(List<Trace.ToolCall> calls) {
         return calls.stream().map(Trace.ToolCall::tool).filter(Objects::nonNull).toList();
+    }
+
+    /** A task's {min_length: n}; a malformed task file fails loudly instead of scoring a task wrongly. */
+    static int minLength(Object operand) {
+        try {
+            return Integer.parseInt(String.valueOf(operand));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("min_length must be a whole number, got: " + operand, e);
+        }
     }
 }
