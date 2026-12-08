@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * Where AgentGate is reachable and who may call {@code /mcp} from a browser ({@code agentgate.security.*}).
  *
- * @param publicUrl the URL clients use, without a trailing slash, e.g. https://agentgate.labs.specshield.example. The
+ * @param publicUrl the URL clients use, without a trailing slash, e.g. https://agentgate.labs.specshieldlab.com. The
  *     two protected resources are {@code publicUrl + /mcp} and {@code publicUrl + /api}; tokens must name one of them
  *     as their audience.
  * @param allowedOrigins browser origins allowed on {@code /mcp} besides the public URL itself (e.g. MCP Inspector)

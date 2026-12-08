@@ -33,7 +33,7 @@ class PlaygroundConfigurationTest {
             assertThat(p.maxTokens()).isEqualTo(4096);
             assertThat(p.timeout()).hasSeconds(60);
             assertThat(p.maxRetries()).isEqualTo(2);
-            assertThat(p.mcpUrl()).hasToString("https://agentgate.labs.specshield.example/mcp");
+            assertThat(p.mcpUrl()).hasToString("https://agentgate.labs.specshieldlab.com/mcp");
             assertThat(p.dailyBudgetUsd()).isEqualByComparingTo("1.00");
             assertThat(p.limits().runsPerHour()).isEqualTo(5);
             assertThat(p.limits().runsPerDay()).isEqualTo(20);

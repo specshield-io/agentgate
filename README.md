@@ -453,6 +453,7 @@ maintainers through the [specshield-io organisation on GitHub](https://github.co
 | [evals/README.md](evals/README.md) | The golden tasks, scoring and how to run the evals |
 | [docs/playground-smoke-run.md](docs/playground-smoke-run.md) | The manual playground check (AG-P07) |
 | [AGENTS.md](AGENTS.md) | Engineering rules and Definition of Done (for humans and AI agents) |
+| [docs/deploy.md](docs/deploy.md) | The hosted demo on AWS: what runs where, first deployment, operations |
 | [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) | Releases, vulnerability reports |
 | [portal/README.md](portal/README.md) | The React portal |
 

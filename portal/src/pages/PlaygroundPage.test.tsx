@@ -26,7 +26,7 @@ const INFO = {
   maxTextLength: 300,
   runsPerHour: 5,
   runsPerDay: 20,
-  recordedRunUrl: "https://agentgate.labs.specshield.example/playground/recorded",
+  recordedRunUrl: "https://agentgate.labs.specshieldlab.com/playground/recorded",
   note: "Synthetic demo data only.",
 };
 

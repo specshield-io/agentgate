@@ -54,7 +54,7 @@ import tools.jackson.databind.json.JsonMapper;
         properties = {
             "agentgate.playground.enabled=true",
             "agentgate.playground.api-key=test-only-anthropic-key",
-            "agentgate.playground.mcp-url=https://agentgate.labs.specshield.example/mcp",
+            "agentgate.playground.mcp-url=https://agentgate.labs.specshieldlab.com/mcp",
             "agentgate.playground.token.client-secret=test-only-playground-secret",
             "agentgate.playground.turnstile.secret=test-only-turnstile-secret",
             // High enough that this class never meets the per-visitor limit; PlaygroundLimitsIT checks the defaults.
@@ -147,7 +147,7 @@ class PlaygroundIT {
                         .withRequestBody(matchingJsonPath("$.stream", equalTo("true")))
                         .withRequestBody(matchingJsonPath("$.mcp_servers[0].type", equalTo("url")))
                         .withRequestBody(matchingJsonPath(
-                                "$.mcp_servers[0].url", equalTo("https://agentgate.labs.specshield.example/mcp")))
+                                "$.mcp_servers[0].url", equalTo("https://agentgate.labs.specshieldlab.com/mcp")))
                         .withRequestBody(matchingJsonPath("$.mcp_servers[0].name", equalTo("agentgate")))
                         .withRequestBody(matchingJsonPath("$.mcp_servers[0].authorization_token", equalTo(MCP_TOKEN)))
                         .withRequestBody(matchingJsonPath("$.tools[0].type", equalTo("mcp_toolset")))
@@ -165,7 +165,7 @@ class PlaygroundIT {
                 .withHeader("Authorization", containing("Basic "))
                 .withRequestBody(containing("grant_type=client_credentials"))
                 .withRequestBody(containing("scope=tickets%3Aread+tickets%3Awrite"))
-                .withRequestBody(containing("resource=https%3A%2F%2Fagentgate.labs.specshield.example%2Fmcp")));
+                .withRequestBody(containing("resource=https%3A%2F%2Fagentgate.labs.specshieldlab.com%2Fmcp")));
     }
 
     @Test

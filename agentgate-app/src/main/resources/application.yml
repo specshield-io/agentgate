@@ -125,7 +125,7 @@ agentgate:
       concurrent-runs: 3
     # Estimated spend per UTC day; then 429 until 00:00 UTC. The Anthropic Console spend limit is the second wall.
     daily-budget-usd: ${AGENTGATE_PLAYGROUND_DAILY_BUDGET_USD:1.00}
-    recorded-run-url: ${AGENTGATE_PLAYGROUND_RECORDED_RUN_URL:https://agentgate.labs.specshield.example/playground/recorded}
+    recorded-run-url: ${AGENTGATE_PLAYGROUND_RECORDED_RUN_URL:https://agentgate.labs.specshieldlab.com/playground/recorded}
     # US dollars per million tokens, list prices for the estimate (Claude API pricing, cached 2026-11-03). Fallback
     # models are priced too: server-side fallback may re-run a declined request on them. Unknown models are charged
     # at the highest rate of each kind.

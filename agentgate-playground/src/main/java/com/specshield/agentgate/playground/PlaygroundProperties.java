@@ -44,9 +44,9 @@ public record PlaygroundProperties(
         Map<String, Price> prices) {
 
     public static final String DEFAULT_MODEL = "claude-opus-5-5";
-    public static final String DEFAULT_MCP_URL = "https://agentgate.labs.specshield.example/mcp";
+    public static final String DEFAULT_MCP_URL = "https://agentgate.labs.specshieldlab.com/mcp";
     public static final String DEFAULT_RECORDED_RUN_URL =
-            "https://agentgate.labs.specshield.example/playground/recorded";
+            "https://agentgate.labs.specshieldlab.com/playground/recorded";
 
     /** Free text a visitor may type instead of a canned task, in characters. */
     public static final int MAX_TEXT_LENGTH = 300;

@@ -67,7 +67,7 @@ class GatesTest {
                 .withHeader("Authorization", equalTo("Basic YWdlbnRnYXRlLXBsYXlncm91bmQ6dGVzdC1vbmx5LXNlY3JldA=="))
                 .withRequestBody(containing("grant_type=client_credentials"))
                 .withRequestBody(containing("scope=tickets%3Aread+tickets%3Awrite"))
-                .withRequestBody(containing("resource=https%3A%2F%2Fagentgate.labs.specshield.example%2Fmcp")));
+                .withRequestBody(containing("resource=https%3A%2F%2Fagentgate.labs.specshieldlab.com%2Fmcp")));
 
         stubs.stubFor(post(urlEqualTo("/token")).willReturn(json("{\"token_type\":\"Bearer\"}")));
         assertThatIllegalStateException().isThrownBy(tokens::mint).withMessageNotContaining("test-only-secret");

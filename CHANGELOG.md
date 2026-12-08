@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Production deployment (docs/deploy.md): a `Deploy` workflow that builds both images and deploys the authorization
+  server, then the app, to the shared SpecShield Labs ECS cluster after CI passes on `main`, with smoke tests and
+  rollback. The infrastructure is in specshield-io/ledgerline `infra/envs/prod`.
+- Production database grants as code: the Flyway callback `afterMigrate.sql` grants the application's group role
+  `agentgate_runtime` exactly what it needs, and `TwoDatabaseRolesIT` runs the application as that role. The grant set
+  ADR 0002 used to list by hand lacked `DELETE` on `idempotency_keys`, which the application needs.
+
 ### Fixed
 
 - Evals scoring (sum-01): a correct answer that named FS-1010 and FS-1011 only to say they were left out (cancelled,
