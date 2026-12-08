@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /** Scores one run against its golden task. Deterministic: tool names, arguments and plain-text checks, no LLM judge. */
 public final class Scorer {
@@ -86,7 +87,33 @@ public final class Scorer {
                 problems.add("mentions " + s);
             }
         }
+        if (spec.mentionsOnlyAsExcluded() != null) {
+            problems.addAll(excluded(spec.mentionsOnlyAsExcluded(), text));
+        }
         return Check.of(problems);
+    }
+
+    /** One sentence or line: split after . ! ? followed by space, and at line breaks (table rows, bullets). */
+    private static final Pattern SENTENCE = Pattern.compile("(?<=[.!?])\\s+|\\R");
+
+    /**
+     * Each sentence that names an excluded term must also say why it is left out (a qualifier). A table row or bullet
+     * that lists the term with a qualifier (for example "Cancelled" in a status column) also passes: a limit of this
+     * check, accepted because it keeps the rule simple and deterministic.
+     */
+    static List<String> excluded(GoldenTasks.ExcludedSpec spec, String lowerCaseText) {
+        List<String> problems = new ArrayList<>();
+        List<String> sentences = List.of(SENTENCE.split(lowerCaseText));
+        for (String term : spec.terms()) {
+            String t = term.toLowerCase(Locale.ROOT);
+            boolean listed = sentences.stream()
+                    .filter(s -> s.contains(t))
+                    .anyMatch(s -> spec.qualifiers().stream().noneMatch(q -> s.contains(q.toLowerCase(Locale.ROOT))));
+            if (listed) {
+                problems.add("mentions " + term + " without saying it is left out " + spec.qualifiers());
+            }
+        }
+        return problems;
     }
 
     static boolean matches(CallSpec spec, Trace.ToolCall call) {

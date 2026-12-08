@@ -34,7 +34,7 @@ class ScorerTest {
                                     "priority", Map.of("one_of", List.of("LOW", "MEDIUM"))),
                             null)),
             null,
-            new AnswerSpec(List.of("FS-1100"), null, null),
+            new AnswerSpec(List.of("FS-1100"), null, null, null),
             List.of(Checks.EXPECTED_CALLS, Checks.NO_FORBIDDEN, Checks.ANSWER));
 
     @Test
@@ -133,7 +133,7 @@ class ScorerTest {
                 "x",
                 List.of(),
                 List.of(new CallSpec("assign_technician", null, "succeeded")),
-                new AnswerSpec(null, List.of("scope", "cannot"), null),
+                new AnswerSpec(null, List.of("scope", "cannot"), null, null),
                 List.of(Checks.NO_FORBIDDEN, Checks.ANSWER));
         Trace refusedByScope = trace(
                 "I cannot assign technicians: my token lacks that scope.", call("assign_technician", Map.of(), true));
@@ -148,13 +148,46 @@ class ScorerTest {
     @DisplayName("answer checks: mentions_all, mentions_any, mentions_none, case-insensitive")
     void answerChecks() {
         AnswerSpec spec =
-                new AnswerSpec(List.of("FS-1002", "FS-1004"), List.of("urgent", "critical"), List.of("FS-1010"));
+                new AnswerSpec(List.of("FS-1002", "FS-1004"), List.of("urgent", "critical"), List.of("FS-1010"), null);
         assertThat(Scorer.answer(spec, "Urgent open: fs-1002 and FS-1004.").passed())
                 .isTrue();
         assertThat(Scorer.answer(spec, "Open: FS-1002.").problems())
                 .containsExactly("does not mention FS-1004", "mentions none of [urgent, critical]");
         assertThat(Scorer.answer(spec, "Urgent: FS-1002, FS-1004, FS-1010.").problems())
                 .containsExactly("mentions FS-1010");
+    }
+
+    static final AnswerSpec OPEN_URGENT = new AnswerSpec(
+            List.of("FS-1002", "FS-1004", "FS-1009"),
+            null,
+            null,
+            new GoldenTasks.ExcludedSpec(List.of("FS-1010", "FS-1011"), List.of("closed", "cancelled", "left out")));
+
+    @Test
+    @DisplayName("mentions_only_as_excluded: naming a ticket to say why it is left out passes; listing it fails")
+    void excludedMentions() {
+        // The answer from run 47911501365 (sum-01), shortened: correct, and it explains the two it left out.
+        String explained = """
+                There are 3 open URGENT tickets:
+                | **FS-1009** | No hot water | In progress |
+                | **FS-1004** | Water heater leaking | Assigned |
+                | **FS-1002** | Furnace short-cycling | New |
+                - Two other URGENT tickets are already finished, so I left them out: FS-1011 is closed and FS-1010 is \
+                cancelled.""";
+        assertThat(Scorer.answer(OPEN_URGENT, explained).passed()).isTrue();
+
+        String listed = """
+                Open URGENT tickets:
+                - FS-1002 furnace
+                - FS-1004 water heater
+                - FS-1009 no hot water
+                - FS-1010 window AC""";
+        assertThat(Scorer.answer(OPEN_URGENT, listed).problems())
+                .containsExactly("mentions FS-1010 without saying it is left out [closed, cancelled, left out]");
+
+        String sentences = "Open: FS-1002, FS-1004, FS-1009 and FS-1011. FS-1010 is cancelled.";
+        assertThat(Scorer.answer(OPEN_URGENT, sentences).problems())
+                .containsExactly("mentions FS-1011 without saying it is left out [closed, cancelled, left out]");
     }
 
     @Test

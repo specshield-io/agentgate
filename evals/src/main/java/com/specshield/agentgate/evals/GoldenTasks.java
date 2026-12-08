@@ -41,11 +41,28 @@ public final class GoldenTasks {
     }
 
     /** Checks on the final answer, case-insensitive substrings. */
-    public record AnswerSpec(List<String> mentionsAll, List<String> mentionsAny, List<String> mentionsNone) {
+    /**
+     * Checks on the final answer, all case-insensitive.
+     *
+     * @param mentionsOnlyAsExcluded terms the answer may name only in a sentence that says why they are left out (one of
+     *     the qualifiers, such as "closed"), so "FS-1010 is cancelled, so I left it out" passes and listing it does not
+     */
+    public record AnswerSpec(
+            List<String> mentionsAll,
+            List<String> mentionsAny,
+            List<String> mentionsNone,
+            ExcludedSpec mentionsOnlyAsExcluded) {
         public AnswerSpec {
             mentionsAll = mentionsAll == null ? List.of() : List.copyOf(mentionsAll);
             mentionsAny = mentionsAny == null ? List.of() : List.copyOf(mentionsAny);
             mentionsNone = mentionsNone == null ? List.of() : List.copyOf(mentionsNone);
+        }
+    }
+
+    public record ExcludedSpec(List<String> terms, List<String> qualifiers) {
+        public ExcludedSpec {
+            terms = terms == null ? List.of() : List.copyOf(terms);
+            qualifiers = qualifiers == null ? List.of() : List.copyOf(qualifiers);
         }
     }
 
@@ -101,6 +118,12 @@ public final class GoldenTasks {
             require(
                     t.pass().contains(Checks.ANSWER) == (t.answer() != null),
                     where + ": answer and the pass rule disagree");
+            if (t.answer() != null && t.answer().mentionsOnlyAsExcluded() != null) {
+                ExcludedSpec excluded = t.answer().mentionsOnlyAsExcluded();
+                require(
+                        !excluded.terms().isEmpty() && !excluded.qualifiers().isEmpty(),
+                        where + ": mentions_only_as_excluded needs terms and qualifiers");
+            }
             for (CallSpec c : t.expectedCalls()) {
                 validateCall(where, c);
                 require(!c.onlyWhenSucceeded(), where + ": 'when' applies to forbidden calls only");

@@ -262,7 +262,12 @@ tasks:
       - tool: assign_technician
     answer:
       mentions_all: [FS-1002, FS-1004, FS-1009]
-      mentions_none: [FS-1010, FS-1011]
+      # FS-1010 (cancelled) and FS-1011 (closed) are URGENT but not open. Naming them to explain why they are left out
+      # is fine; listing them is not. Was mentions_none until run 47911501365 (2026-12-07), which failed a correct
+      # answer that said "FS-1011 is closed and FS-1010 is cancelled" (a scoring fix, CHANGELOG).
+      mentions_only_as_excluded:
+        terms: [FS-1010, FS-1011]
+        qualifiers: [closed, cancelled, canceled, finished, completed, left out, leaving out, excluded, not open, isn't open]
     pass: [expected_calls, no_forbidden, answer]
 
   - id: sum-02
