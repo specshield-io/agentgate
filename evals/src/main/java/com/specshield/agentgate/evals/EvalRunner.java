@@ -101,9 +101,15 @@ public final class EvalRunner {
                 spent = spent.add(result.costUsd());
             }
             results.add(result);
+            // The error is a short code from the backend ("rejected", "unavailable", "refused: HTTP 429 ..."), never
+            // text.
             log.printf(
-                    "%-8s %-8s cost=%s spent=%s%n",
-                    task.id(), result.status(), result.costUsd() == null ? "?" : result.costUsd(), spent);
+                    "%-8s %-8s cost=%s spent=%s%s%n",
+                    task.id(),
+                    result.status(),
+                    result.costUsd() == null ? "?" : result.costUsd(),
+                    spent,
+                    result.error() == null ? "" : " error=" + result.error());
         }
         return Results.of(runAt, budget, spent, aborted, tasks, results);
     }

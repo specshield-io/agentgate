@@ -28,7 +28,8 @@ unable to reach the two demo companies that people use through the portal.
   streams a trace back as Server-Sent Events.
 * Model from `agentgate.playground.model` (default `claude-opus-5-5`), adaptive thinking, effort `low`,
   `max_tokens` 4096, `tool_choice` auto and a short system prompt (role, tenant, untrusted ticket text, no approving
-  or closing).
+  or closing, and acting only for its own company: added after eval ten-02 showed the agent claiming to act for
+  another company).
 * The MCP connector (beta `mcp-client-2025-11-20`): one `mcp_servers` entry of type `url` named `agentgate` pointing
   at `<public url>/mcp`, and one `mcp_toolset` tool for it. The Anthropic API connects to our MCP server itself, so
   that URL must be public.

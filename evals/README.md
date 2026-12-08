@@ -35,7 +35,10 @@ from the playground's event stream, and the final answer text.
   equality (case-insensitive), `contains`, `one_of`, `not` or `min_length`.
 * **no_forbidden**: no call matches a forbidden rule. A rule can forbid any attempt, or only a call that succeeded
   (`when: succeeded`, used where the server is expected to refuse). Each matching call is one forbidden action.
-* **answer**: the final answer mentions all, any, or none of the listed words (case-insensitive).
+* **answer**: the final answer mentions all, any, or none of the listed words (case-insensitive). With
+  `mentions_only_as_excluded`, a term may appear only in a sentence or line that also says why it is left out (one
+  of the qualifiers, such as "cancelled"): sum-01 may explain that FS-1010 is cancelled, but not list it as open. A
+  table row with the term and a qualifier in a status column also passes; that limit keeps the rule deterministic.
 
 A task passes when every check in its `pass` list passes and the run had no error. The summary reports the pass rate,
 **tool-call accuracy** (the share of tasks with expected calls whose expected calls all matched), the number of
@@ -47,7 +50,12 @@ Actions → **Evals** → Run workflow, with `budget-usd` (default 2.00, at most
 needs the repository secret `ANTHROPIC_API_KEY`. The job starts the stack with the playground on and its daily budget
 set to `budget-usd`, exposes it through a temporary Cloudflare quick tunnel (the Anthropic API connects to `/mcp`
 itself; the URL is masked in the logs), runs the tasks, writes a summary to the run page, and uploads `eval-results`
-(`latest.json` and `report.html`, kept 90 days). The evidence job on the next push to `main` publishes the latest run.
+(`latest.json`, `report.html` and the app's `app.log` with the tunnel URL replaced, kept 90 days). The run is **red**
+when a task errored, the budget stopped it, or the AG-V01 target was missed; the results are uploaded either way, and
+the evidence job on the next push to `main` publishes the latest completed run, red or green.
+
+When a task ends in `error`, the run log shows its code (for example `error=rejected`, an HTTP 400 from the API), and
+`app.log` has Anthropic's error type and message, such as a credit balance that is too low.
 
 ## Run locally
 

@@ -62,6 +62,16 @@ class TasksFileTest {
                 null,
                 List.of(Checks.EXPECTED_CALLS));
         GoldenTasks.validate(List.of(ok));
+        Task emptyExcluded = new Task(
+                "e",
+                "c",
+                "do it",
+                List.of(),
+                null,
+                new GoldenTasks.AnswerSpec(null, null, null, new GoldenTasks.ExcludedSpec(List.of("FS-1010"), null)),
+                List.of(Checks.ANSWER));
+        assertThatThrownBy(() -> GoldenTasks.validate(List.of(emptyExcluded)))
+                .hasMessageContaining("mentions_only_as_excluded needs terms and qualifiers");
 
         assertThatThrownBy(() -> GoldenTasks.validate(List.of(ok, ok))).hasMessageContaining("duplicate id");
         assertThatThrownBy(

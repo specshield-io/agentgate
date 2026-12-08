@@ -44,6 +44,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -204,7 +205,29 @@ final class PlaygroundAgent {
         return new Outcome(stopReason, usage, cost);
     }
 
-    /** Typed SDK errors become a friendly message; the log gets the status code and class only. */
+    /**
+     * Typed SDK errors become a friendly message. The log gets the status code and, for API errors, Anthropic's error
+     * type, request id and message ({@link #describe}): never the key, the token or the visitor's task.
+     */
+    private static final Pattern URL = Pattern.compile("https?://\\S+");
+
+    static final int MAX_LOGGED_MESSAGE = 300;
+
+    /**
+     * Anthropic's error type, request id and message, for diagnosis (for example "credit balance is too low"). URLs
+     * are replaced, because a connector error can name the public MCP URL (the evals' tunnel); the message is cut to
+     * {@value #MAX_LOGGED_MESSAGE} characters.
+     */
+    static String describe(AnthropicServiceException e) {
+        String type = e.errorType().map(Object::toString).orElse("unknown");
+        String requestId = e.requestId().orElse("none");
+        String message = e.apiMessage()
+                .map(m -> URL.matcher(m).replaceAll("<url>"))
+                .map(m -> m.length() > MAX_LOGGED_MESSAGE ? m.substring(0, MAX_LOGGED_MESSAGE) + "..." : m)
+                .orElse("");
+        return "type=" + type + " request_id=" + requestId + " message=\"" + message + "\"";
+    }
+
     TraceEvent.Failure failure(RuntimeException e) {
         return switch (e) {
             case StreamEndedEarly ignored -> {
@@ -216,31 +239,31 @@ final class PlaygroundAgent {
                 yield new TraceEvent.Failure(MSG_INTERRUPTED, "stream_error");
             }
             case RateLimitException r -> {
-                log.warn("anthropic rate limit after retries: {}", r.statusCode());
+                log.warn("anthropic rate limit after retries: {} {}", r.statusCode(), describe(r));
                 yield new TraceEvent.Failure(MSG_BUSY, "rate_limited");
             }
             case OverloadedException o -> {
-                log.warn("anthropic overloaded after retries: {}", o.statusCode());
+                log.warn("anthropic overloaded after retries: {} {}", o.statusCode(), describe(o));
                 yield new TraceEvent.Failure(MSG_UNAVAILABLE, "unavailable");
             }
             case InternalServerException i -> {
-                log.warn("anthropic server error after retries: {}", i.statusCode());
+                log.warn("anthropic server error after retries: {} {}", i.statusCode(), describe(i));
                 yield new TraceEvent.Failure(MSG_UNAVAILABLE, "unavailable");
             }
             case UnauthorizedException u -> {
-                log.error("anthropic rejected the API key: {}", u.statusCode());
+                log.error("anthropic rejected the API key: {} {}", u.statusCode(), describe(u));
                 yield new TraceEvent.Failure(MSG_MISCONFIGURED, "misconfigured");
             }
             case PermissionDeniedException p -> {
-                log.error("anthropic denied the request: {}", p.statusCode());
+                log.error("anthropic denied the request: {} {}", p.statusCode(), describe(p));
                 yield new TraceEvent.Failure(MSG_MISCONFIGURED, "misconfigured");
             }
             case BadRequestException b -> {
-                log.warn("anthropic rejected the request: {}", b.statusCode());
+                log.warn("anthropic rejected the request: {} {}", b.statusCode(), describe(b));
                 yield new TraceEvent.Failure(MSG_REJECTED, "rejected");
             }
             case AnthropicServiceException a -> {
-                log.warn("anthropic error: {}", a.statusCode());
+                log.warn("anthropic error: {} {}", a.statusCode(), describe(a));
                 yield new TraceEvent.Failure(a.statusCode() >= 500 ? MSG_UNAVAILABLE : MSG_FAILED, "upstream_error");
             }
             default -> {
