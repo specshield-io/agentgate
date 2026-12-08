@@ -25,4 +25,7 @@ exclude = [
   # The evidence site on GitHub Pages: written by CI's evidence job on main. Before Pages is enabled and the first
   # publication, it is 404; it is also rewritten on every push, so it is not a stable link target for PR checks.
   '^https://specshield-io\.github\.io/agentgate/',
+  # The hosted demo (docs/deploy.md): 404 until its first deployment. Remove these two once it is live.
+  '^https://agentgate\.labs\.specshieldlab\.com',
+  '^https://auth\.labs\.specshieldlab\.com',
 ]
