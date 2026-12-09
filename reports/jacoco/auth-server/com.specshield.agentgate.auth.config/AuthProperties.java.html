@@ -60,7 +60,7 @@ public record AuthProperties(
 <span class="pc bpc" id="L60" title="1 of 2 branches missed.">        return uri.getScheme() + &quot;://&quot; + uri.getHost() + (uri.getPort() &lt; 0 ? &quot;&quot; : &quot;:&quot; + uri.getPort());</span>
     }
 
-    /** @param mcp the MCP endpoint, e.g. https://agentgate.labs.specshield.example/mcp; @param api the REST API */
+    /** @param mcp the MCP endpoint, e.g. https://agentgate.labs.specshieldlab.com/mcp; @param api the REST API */
     public record Resources(String mcp, String api) {
 <span class="fc" id="L65">        public Resources {</span>
 <span class="fc" id="L66">            Objects.requireNonNull(mcp, &quot;agentgate.auth.resources.mcp&quot;);</span>

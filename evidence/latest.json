@@ -1,12 +1,12 @@
 {
   "repo": "specshield-io/agentgate",
-  "gitSha": "aca92f19c26db8722a8debb8ac040cb5d5b09dc3",
-  "builtAt": "2026-12-09T19:42:37.551Z",
+  "gitSha": "6199204d01e1c42342788349f6b7730256880058",
+  "builtAt": "2026-12-09T19:56:23.302Z",
   "tests": {
     "unit": 288,
-    "integration": 187,
+    "integration": 191,
     "e2e": 13,
-    "total": 488,
+    "total": 492,
     "failed": 0
   },
   "coverage": {
@@ -40,6 +40,6 @@
   "sources": {
     "zap": "https://github.com/specshield-io/agentgate/actions/runs/47856609059",
     "evals": "https://github.com/specshield-io/agentgate/actions/runs/48137113752",
-    "codeql": "https://github.com/specshield-io/agentgate/actions/runs/48387905894"
+    "codeql": "https://github.com/specshield-io/agentgate/actions/runs/48390496157"
   }
 }
