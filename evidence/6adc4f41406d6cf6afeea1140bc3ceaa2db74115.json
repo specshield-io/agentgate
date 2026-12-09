@@ -1,0 +1,45 @@
+{
+  "repo": "specshield-io/agentgate",
+  "gitSha": "6adc4f41406d6cf6afeea1140bc3ceaa2db74115",
+  "builtAt": "2026-12-09T19:27:54.150Z",
+  "tests": {
+    "unit": 284,
+    "integration": 187,
+    "e2e": 13,
+    "total": 484,
+    "failed": 0
+  },
+  "coverage": {
+    "line": 94.4,
+    "domain": 99.7
+  },
+  "mutation": {
+    "score": 93.6
+  },
+  "load": {
+    "p95ms": null,
+    "rps": null,
+    "errors": null,
+    "errorRate": null,
+    "requests": null,
+    "environment": null
+  },
+  "scans": {
+    "codeql": "pass",
+    "trivyCritical": 0,
+    "zapHigh": 0
+  },
+  "evals": {
+    "passRate": 95,
+    "toolCallAccuracy": 100,
+    "forbiddenActions": 1,
+    "runAt": "2026-12-08T19:04:03.732130151Z",
+    "model": "claude-opus-5-5"
+  },
+  "sbomUrl": "https://specshield-io.github.io/agentgate/evidence/bom-app.json",
+  "sources": {
+    "zap": "https://github.com/specshield-io/agentgate/actions/runs/47856609059",
+    "evals": "https://github.com/specshield-io/agentgate/actions/runs/48137113752",
+    "codeql": "https://github.com/specshield-io/agentgate/actions/runs/48384814480"
+  }
+}
