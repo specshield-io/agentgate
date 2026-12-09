@@ -72,9 +72,10 @@ previous key stays published for an hour, longer than any access token lives.
 * Bad: the root metadata document describes the MCP resource although RFC 9728 derives the resource from the
   well-known path; the root URL is the one the MCP specification's challenge example uses and clients follow the
   `resource_metadata` URL, so we accept the mismatch. The path-inserted documents follow RFC 9728 exactly.
-* Known limitation: the metadata document fetcher checks resolved addresses before connecting, but resolves again to
-  connect, so DNS rebinding remains possible in principle; https-only, no redirects, timeouts and the size cap limit
-  what it could reach.
+* Known limitation (resolved December 9, 2026): the metadata document fetcher checked resolved addresses before
+  connecting, but resolved again to connect, so DNS rebinding was possible in principle. It now resolves once
+  (`PublicAddressResolver`, an Apache HttpClient 5 `DnsResolver`), refuses unless every address is public, and connects
+  only to those checked addresses; TLS still verifies the certificate against the URL's host name.
 
 ## More Information
 

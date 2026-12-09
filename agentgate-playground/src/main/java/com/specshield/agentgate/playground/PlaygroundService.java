@@ -234,7 +234,9 @@ class PlaygroundService {
                     .map(t -> new Task(t.prompt(), "task-" + t.id()))
                     .orElseThrow(() -> invalid("taskId must be 1 to " + CannedTasks.ALL.size() + "."));
         }
-        String clean = text.replaceAll("[\\p{Cc}&&[^\\n\\t]]", "").strip();
+        String clean = java.util.Objects.requireNonNull(text, "text")
+                .replaceAll("[\\p{Cc}&&[^\\n\\t]]", "")
+                .strip();
         if (clean.isEmpty() || clean.codePointCount(0, clean.length()) > PlaygroundProperties.MAX_TEXT_LENGTH) {
             throw invalid("Your task must be 1 to " + PlaygroundProperties.MAX_TEXT_LENGTH + " characters.");
         }
