@@ -91,6 +91,29 @@ class ResourceServerSecurityIT {
     }
 
     @Test
+    @DisplayName("AG-S10 a body over 64 KB gets 413 on /mcp and /api, even with a valid token")
+    void oversizedBodies() {
+        String big =
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"pad\":\"" + "x".repeat(70 * 1024) + "\"}";
+        given().contentType("application/json")
+                .header("Accept", "application/json, text/event-stream")
+                .auth()
+                .oauth2(TOKENS.validToken(TestTokens.MCP))
+                .body(big)
+                .post("/mcp")
+                .then()
+                .statusCode(413)
+                .body("type", containsString("payload-too-large"));
+        given().contentType("application/json")
+                .auth()
+                .oauth2(TOKENS.validToken(TestTokens.API))
+                .body(big)
+                .post("/api/v1/tickets")
+                .then()
+                .statusCode(413);
+    }
+
+    @Test
     @DisplayName("AG-S01 /mcp without a token: 401 with resource_metadata and scope in WWW-Authenticate")
     void noTokenChallenge() {
         initialize(null, null)

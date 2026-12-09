@@ -9,6 +9,7 @@ import com.specshield.agentgate.auth.clients.ClientMetadataDocuments;
 import com.specshield.agentgate.auth.clients.ClientPolicy;
 import com.specshield.agentgate.auth.clients.HttpsMetadataFetcher;
 import com.specshield.agentgate.auth.clients.MetadataFetcher;
+import com.specshield.agentgate.auth.clients.RegistrationRedirectUris;
 import com.specshield.agentgate.auth.clients.Scopes;
 import com.specshield.agentgate.auth.tokens.AccessTokenCustomizer;
 import com.specshield.agentgate.auth.tokens.AuthorizationRequestValidator;
@@ -124,6 +125,7 @@ public class AuthServerSecurityConfig {
                                         p.setAuthenticationValidator(
                                                 OAuth2ClientRegistrationAuthenticationValidator
                                                         .DEFAULT_REDIRECT_URI_VALIDATOR
+                                                        .andThen(new RegistrationRedirectUris())
                                                         .andThen(
                                                                 OAuth2ClientRegistrationAuthenticationValidator
                                                                         .DEFAULT_JWK_SET_URI_VALIDATOR));

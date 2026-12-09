@@ -144,6 +144,8 @@ public class SecurityConfig {
                 // Bearer tokens in a header, no cookies: CSRF does not apply to the API or the MCP endpoint.
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**", MCP_ENDPOINT, MCP_ENDPOINT + "/**"))
                 .cors(cors -> cors.configurationSource(corsConfiguration(properties)))
+                // Body size first: nothing below reads more than RequestSizeLimitFilter.MAX_BYTES.
+                .addFilterBefore(new RequestSizeLimitFilter(problems), CorsFilter.class)
                 .addFilterBefore(new McpOriginFilter(properties.originAllowlist(), problems), CorsFilter.class)
                 .oauth2ResourceServer(rs -> rs.authenticationManagerResolver(
                                 audienceBoundAuthentication(properties, issuer, jwkSetUri))
