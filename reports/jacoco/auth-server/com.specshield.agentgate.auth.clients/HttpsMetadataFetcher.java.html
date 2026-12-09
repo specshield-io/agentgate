@@ -3,94 +3,110 @@
 import com.specshield.agentgate.auth.config.AuthProperties;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetAddress;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.http.Header;
+import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.util.Timeout;
 
 /**
- * Fetches client metadata documents over HTTPS with SSRF limits: https on the default port only, every resolved
- * address must be public ({@link PublicAddressGuard}), no redirects, short timeouts and a size cap.
+ * Fetches client metadata documents over HTTPS with SSRF limits: https on the default port only, no redirects, no
+ * proxy, short timeouts and a size cap.
  *
- * &lt;p&gt;Known limitation: the address check and the connection resolve the name separately, so a DNS rebinding attacker
- * could still win the race. Timeouts, the size cap, https-only and no redirects bound what that can reach.
+ * &lt;p&gt;The host name is resolved exactly once, by {@link PublicAddressResolver}: the fetch is refused unless every address
+ * is public, and the connection goes only to those checked addresses. A DNS answer that changes between the check and
+ * the connection (DNS rebinding) therefore cannot redirect the fetch to an internal address. TLS still verifies the
+ * certificate against the host name in the URL.
  */
-public class HttpsMetadataFetcher implements MetadataFetcher {
+public class HttpsMetadataFetcher implements MetadataFetcher, AutoCloseable {
 
-<span class="fc" id="L26">    private static final Pattern MAX_AGE = Pattern.compile(&quot;max-age=(\\d{1,9})(?!\\d)&quot;);</span>
+<span class="fc" id="L33">    private static final Pattern MAX_AGE = Pattern.compile(&quot;max-age=(\\d{1,9})(?!\\d)&quot;);</span>
 
-    private final HttpClient http;
-    private final Duration timeout;
+    private final CloseableHttpClient http;
     private final int maxBytes;
 
-<span class="fc" id="L32">    public HttpsMetadataFetcher(AuthProperties.ClientMetadataDocuments settings) {</span>
-<span class="fc" id="L33">        this.timeout = settings.timeout();</span>
-<span class="fc" id="L34">        this.maxBytes = settings.maxBytes();</span>
-<span class="fc" id="L35">        this.http = HttpClient.newBuilder()</span>
-<span class="fc" id="L36">                .followRedirects(HttpClient.Redirect.NEVER)</span>
-<span class="fc" id="L37">                .connectTimeout(timeout)</span>
-<span class="fc" id="L38">                .build();</span>
-<span class="fc" id="L39">    }</span>
+    public HttpsMetadataFetcher(AuthProperties.ClientMetadataDocuments settings) {
+<span class="fc" id="L39">        this(settings, new PublicAddressResolver());</span>
+<span class="fc" id="L40">    }</span>
+
+<span class="fc" id="L42">    HttpsMetadataFetcher(AuthProperties.ClientMetadataDocuments settings, PublicAddressResolver resolver) {</span>
+<span class="fc" id="L43">        this.maxBytes = settings.maxBytes();</span>
+<span class="fc" id="L44">        Timeout timeout = Timeout.of(settings.timeout());</span>
+<span class="fc" id="L45">        this.http = HttpClients.custom()</span>
+<span class="fc" id="L46">                .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()</span>
+<span class="fc" id="L47">                        .setDnsResolver(resolver)</span>
+<span class="fc" id="L48">                        .setDefaultConnectionConfig(ConnectionConfig.custom()</span>
+<span class="fc" id="L49">                                .setConnectTimeout(timeout)</span>
+<span class="fc" id="L50">                                .setSocketTimeout(timeout)</span>
+<span class="fc" id="L51">                                .build())</span>
+<span class="fc" id="L52">                        .build())</span>
+<span class="fc" id="L53">                .setDefaultRequestConfig(</span>
+<span class="fc" id="L54">                        RequestConfig.custom().setResponseTimeout(timeout).build())</span>
+<span class="fc" id="L55">                .disableRedirectHandling()</span>
+<span class="fc" id="L56">                .disableAutomaticRetries()</span>
+<span class="fc" id="L57">                .disableCookieManagement()</span>
+<span class="fc" id="L58">                .disableAuthCaching()</span>
+<span class="fc" id="L59">                .build();</span>
+<span class="fc" id="L60">    }</span>
 
     @Override
     public Fetched fetch(URI url) throws IOException {
-<span class="pc bpc" id="L43" title="1 of 6 branches missed.">        if (!&quot;https&quot;.equals(url.getScheme()) || (url.getPort() != -1 &amp;&amp; url.getPort() != 443)) {</span>
-<span class="fc" id="L44">            throw new IOException(&quot;only https on port 443&quot;);</span>
+<span class="pc bpc" id="L64" title="1 of 6 branches missed.">        if (!&quot;https&quot;.equals(url.getScheme()) || (url.getPort() != -1 &amp;&amp; url.getPort() != 443)) {</span>
+<span class="fc" id="L65">            throw new IOException(&quot;only https on port 443&quot;);</span>
         }
-<span class="pc bpc" id="L46" title="1 of 2 branches missed.">        for (InetAddress address : InetAddress.getAllByName(url.getHost())) {</span>
-<span class="pc bpc" id="L47" title="1 of 2 branches missed.">            if (!PublicAddressGuard.isPublic(address)) {</span>
-<span class="fc" id="L48">                throw new IOException(&quot;metadata host does not resolve to a public address&quot;);</span>
+<span class="fc" id="L67">        HttpGet request = new HttpGet(url);</span>
+<span class="fc" id="L68">        request.setHeader(&quot;Accept&quot;, &quot;application/json&quot;);</span>
+<span class="nc" id="L69">        return http.execute(request, response -&gt; {</span>
+<span class="nc bnc" id="L70" title="All 2 branches missed.">            if (response.getCode() != 200) {</span>
+<span class="nc" id="L71">                throw new IOException(&quot;metadata document answered &quot; + response.getCode());</span>
             }
-        }
-<span class="nc" id="L51">        HttpRequest request = HttpRequest.newBuilder(url)</span>
-<span class="nc" id="L52">                .timeout(timeout)</span>
-<span class="nc" id="L53">                .header(&quot;Accept&quot;, &quot;application/json&quot;)</span>
-<span class="nc" id="L54">                .GET()</span>
-<span class="nc" id="L55">                .build();</span>
-        HttpResponse&lt;InputStream&gt; response;
-        try {
-<span class="nc" id="L58">            response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());</span>
-<span class="nc" id="L59">        } catch (InterruptedException e) {</span>
-<span class="nc" id="L60">            Thread.currentThread().interrupt();</span>
-<span class="nc" id="L61">            throw new IOException(&quot;interrupted&quot;, e);</span>
-<span class="nc" id="L62">        }</span>
-<span class="nc" id="L63">        try (InputStream body = response.body()) {</span>
-<span class="nc bnc" id="L64" title="All 2 branches missed.">            if (response.statusCode() != 200) {</span>
-<span class="nc" id="L65">                throw new IOException(&quot;metadata document answered &quot; + response.statusCode());</span>
+<span class="nc" id="L73">            Header contentType = response.getFirstHeader(&quot;Content-Type&quot;);</span>
+<span class="nc bnc" id="L74" title="All 2 branches missed.">            String type = contentType == null ? &quot;application/json&quot; : contentType.getValue();</span>
+<span class="nc bnc" id="L75" title="All 2 branches missed.">            if (!type.toLowerCase(Locale.ROOT).contains(&quot;json&quot;)) {</span>
+<span class="nc" id="L76">                throw new IOException(&quot;metadata document is not JSON&quot;);</span>
             }
-<span class="nc" id="L67">            String type = response.headers().firstValue(&quot;Content-Type&quot;).orElse(&quot;application/json&quot;);</span>
-<span class="nc bnc" id="L68" title="All 2 branches missed.">            if (!type.toLowerCase(Locale.ROOT).contains(&quot;json&quot;)) {</span>
-<span class="nc" id="L69">                throw new IOException(&quot;metadata document is not JSON&quot;);</span>
+<span class="nc" id="L78">            HttpEntity entity = response.getEntity();</span>
+            byte[] bytes;
+<span class="nc bnc" id="L80" title="All 2 branches missed.">            try (InputStream body = entity == null ? InputStream.nullInputStream() : entity.getContent()) {</span>
+<span class="nc" id="L81">                bytes = body.readNBytes(maxBytes + 1);</span>
             }
-<span class="nc" id="L71">            byte[] bytes = body.readNBytes(maxBytes + 1);</span>
-<span class="nc bnc" id="L72" title="All 2 branches missed.">            if (bytes.length &gt; maxBytes) {</span>
-<span class="nc" id="L73">                throw new IOException(&quot;metadata document larger than &quot; + maxBytes + &quot; bytes&quot;);</span>
+<span class="nc bnc" id="L83" title="All 2 branches missed.">            if (bytes.length &gt; maxBytes) {</span>
+<span class="nc" id="L84">                throw new IOException(&quot;metadata document larger than &quot; + maxBytes + &quot; bytes&quot;);</span>
             }
-<span class="nc" id="L75">            return new Fetched(</span>
-<span class="nc" id="L76">                    bytes, maxAge(response.headers().firstValue(&quot;Cache-Control&quot;).orElse(&quot;&quot;)));</span>
-        }
+<span class="nc" id="L86">            Header cacheControl = response.getFirstHeader(&quot;Cache-Control&quot;);</span>
+<span class="nc bnc" id="L87" title="All 2 branches missed.">            return new Fetched(bytes, maxAge(cacheControl == null ? &quot;&quot; : cacheControl.getValue()));</span>
+        });
     }
 
+    @Override
+    public void close() throws IOException {
+<span class="fc" id="L93">        http.close();</span>
+<span class="fc" id="L94">    }</span>
+
     static Optional&lt;Duration&gt; maxAge(String cacheControl) {
-<span class="fc" id="L81">        String value = cacheControl.toLowerCase(Locale.ROOT);</span>
-<span class="pc bpc" id="L82" title="1 of 4 branches missed.">        if (value.contains(&quot;no-store&quot;) || value.contains(&quot;no-cache&quot;)) {</span>
-<span class="fc" id="L83">            return Optional.of(Duration.ZERO);</span>
+<span class="fc" id="L97">        String value = cacheControl.toLowerCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L98" title="1 of 4 branches missed.">        if (value.contains(&quot;no-store&quot;) || value.contains(&quot;no-cache&quot;)) {</span>
+<span class="fc" id="L99">            return Optional.of(Duration.ZERO);</span>
         }
-<span class="fc" id="L85">        Matcher m = MAX_AGE.matcher(value);</span>
-<span class="fc bfc" id="L86" title="All 2 branches covered.">        if (!m.find()) {</span>
-<span class="fc" id="L87">            return Optional.empty();</span>
+<span class="fc" id="L101">        Matcher m = MAX_AGE.matcher(value);</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (!m.find()) {</span>
+<span class="fc" id="L103">            return Optional.empty();</span>
         }
         try {
             // At most 9 digits by the pattern; longer values are ignored (the cache TTL cap applies anyway).
-<span class="fc" id="L91">            return Optional.of(Duration.ofSeconds(Integer.parseInt(m.group(1))));</span>
-<span class="nc" id="L92">        } catch (NumberFormatException e) {</span>
-<span class="nc" id="L93">            return Optional.empty();</span>
+<span class="fc" id="L107">            return Optional.of(Duration.ofSeconds(Integer.parseInt(m.group(1))));</span>
+<span class="nc" id="L108">        } catch (NumberFormatException e) {</span>
+<span class="nc" id="L109">            return Optional.empty();</span>
         }
     }
 }

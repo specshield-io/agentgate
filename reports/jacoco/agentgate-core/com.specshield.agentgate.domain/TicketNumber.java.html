@@ -19,12 +19,16 @@ public record TicketNumber(long value) {
 <span class="fc bfc" id="L19" title="All 4 branches covered.">        if (matcher == null || !matcher.matches()) {</span>
 <span class="fc" id="L20">            throw new InvalidInputException(&quot;ticket number must look like FS-1042&quot;);</span>
         }
-<span class="fc" id="L22">        return new TicketNumber(Long.parseLong(matcher.group(1)));</span>
+        try {
+<span class="fc" id="L23">            return new TicketNumber(Long.parseLong(matcher.group(1)));</span>
+<span class="nc" id="L24">        } catch (NumberFormatException e) { // unreachable: at most six digits</span>
+<span class="nc" id="L25">            throw new InvalidInputException(&quot;ticket number must look like FS-1042&quot;);</span>
+        }
     }
 
     @Override
     public String toString() {
-<span class="fc" id="L27">        return PREFIX + value;</span>
+<span class="fc" id="L31">        return PREFIX + value;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

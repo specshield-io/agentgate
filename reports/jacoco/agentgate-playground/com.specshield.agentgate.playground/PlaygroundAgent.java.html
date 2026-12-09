@@ -147,69 +147,71 @@ final class PlaygroundAgent {
 <span class="fc" id="L147">        MessageCreateParams params = params(prompt, mcpToken);</span>
 <span class="fc" id="L148">        long indexOffset = 0;</span>
         try {
-<span class="pc bpc" id="L150" title="1 of 2 branches missed.">            for (int turn = 0; turn &lt;= MAX_CONTINUATIONS; turn++) {</span>
-<span class="fc" id="L151">                Pass pass = new Pass(sink, indexOffset);</span>
-<span class="fc" id="L152">                try (StreamResponse&lt;BetaRawMessageStreamEvent&gt; stream =</span>
-<span class="fc" id="L153">                        client.beta().messages().createStreaming(params)) {</span>
-<span class="fc" id="L154">                    control.stream.set(stream);</span>
-<span class="fc bfc" id="L155" title="All 2 branches covered.">                    if (control.expired()) {</span>
-<span class="fc" id="L156">                        throw new Expired();</span>
+            // Every pass ends in break or throw, except a PAUSE_TURN while turn &lt; MAX_CONTINUATIONS: at most
+            // MAX_CONTINUATIONS + 1 passes.
+<span class="fc" id="L152">            for (int turn = 0; ; turn++) {</span>
+<span class="fc" id="L153">                Pass pass = new Pass(sink, indexOffset);</span>
+<span class="fc" id="L154">                try (StreamResponse&lt;BetaRawMessageStreamEvent&gt; stream =</span>
+<span class="fc" id="L155">                        client.beta().messages().createStreaming(params)) {</span>
+<span class="fc" id="L156">                    control.stream.set(stream);</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">                    if (control.expired()) {</span>
+<span class="fc" id="L158">                        throw new Expired();</span>
                     }
-<span class="fc" id="L158">                    stream.stream().forEach(pass::accept);</span>
-<span class="fc" id="L159">                } catch (RuntimeException e) {</span>
-<span class="fc" id="L160">                    passes.addAll(pass.tokensSoFar());</span>
-<span class="fc bfc" id="L161" title="All 2 branches covered.">                    throw control.expired() ? new Expired() : e;</span>
+<span class="fc" id="L160">                    stream.stream().forEach(pass::accept);</span>
+<span class="fc" id="L161">                } catch (RuntimeException e) {</span>
+<span class="fc" id="L162">                    passes.addAll(pass.tokensSoFar());</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">                    throw control.expired() ? new Expired() : e;</span>
                 } finally {
-<span class="fc" id="L163">                    control.stream.set(null);</span>
+<span class="fc" id="L165">                    control.stream.set(null);</span>
                 }
-<span class="fc bfc" id="L165" title="All 2 branches covered.">                if (control.expired()) {</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">                if (control.expired()) {</span>
                     // Closing the stream ends the iteration quietly: the run was stopped, not finished.
-<span class="fc" id="L167">                    passes.addAll(pass.tokensSoFar());</span>
-<span class="fc" id="L168">                    throw new Expired();</span>
+<span class="fc" id="L169">                    passes.addAll(pass.tokensSoFar());</span>
+<span class="fc" id="L170">                    throw new Expired();</span>
                 }
-<span class="pc bpc" id="L170" title="1 of 2 branches missed.">                if (!pass.finished()) {</span>
-<span class="nc" id="L171">                    passes.addAll(pass.tokensSoFar());</span>
-<span class="nc" id="L172">                    throw new StreamEndedEarly();</span>
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">                if (!pass.finished()) {</span>
+<span class="nc" id="L173">                    passes.addAll(pass.tokensSoFar());</span>
+<span class="nc" id="L174">                    throw new StreamEndedEarly();</span>
                 }
-<span class="fc" id="L174">                BetaMessage message = pass.message();</span>
-<span class="fc" id="L175">                passes.addAll(tokensOf(message, pass.deltaIterations()));</span>
-<span class="fc" id="L176">                BetaStopReason reason = message.stopReason().orElse(null);</span>
-<span class="pc bpc" id="L177" title="1 of 2 branches missed.">                stopReason = reason == null ? &quot;unknown&quot; : reason.asString();</span>
-<span class="fc bfc" id="L178" title="All 2 branches covered.">                if (BetaStopReason.REFUSAL.equals(reason)) {</span>
-<span class="fc" id="L179">                    sink.accept(new TraceEvent.Refusal(</span>
+<span class="fc" id="L176">                BetaMessage message = pass.message();</span>
+<span class="fc" id="L177">                passes.addAll(tokensOf(message, pass.deltaIterations()));</span>
+<span class="fc" id="L178">                BetaStopReason reason = message.stopReason().orElse(null);</span>
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">                stopReason = reason == null ? &quot;unknown&quot; : reason.asString();</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">                if (BetaStopReason.REFUSAL.equals(reason)) {</span>
+<span class="fc" id="L181">                    sink.accept(new TraceEvent.Refusal(</span>
                             MSG_REFUSAL,
-<span class="fc" id="L181">                            message.stopDetails()</span>
-<span class="pc" id="L182">                                    .flatMap(d -&gt; d.category())</span>
-<span class="fc" id="L183">                                    .map(Object::toString)</span>
-<span class="fc" id="L184">                                    .orElse(null)));</span>
-<span class="fc" id="L185">                    break;</span>
+<span class="fc" id="L183">                            message.stopDetails()</span>
+<span class="pc" id="L184">                                    .flatMap(d -&gt; d.category())</span>
+<span class="fc" id="L185">                                    .map(Object::toString)</span>
+<span class="fc" id="L186">                                    .orElse(null)));</span>
+<span class="fc" id="L187">                    break;</span>
                 }
-<span class="pc bpc" id="L187" title="2 of 6 branches missed.">                if (BetaStopReason.PAUSE_TURN.equals(reason) &amp;&amp; turn &lt; MAX_CONTINUATIONS &amp;&amp; !control.expired()) {</span>
+<span class="pc bpc" id="L189" title="2 of 6 branches missed.">                if (BetaStopReason.PAUSE_TURN.equals(reason) &amp;&amp; turn &lt; MAX_CONTINUATIONS &amp;&amp; !control.expired()) {</span>
                     // The server-side tool loop paused: send the turn back unchanged and let Claude continue.
-<span class="fc" id="L189">                    params = params.toBuilder().addMessage(message).build();</span>
-<span class="fc" id="L190">                    indexOffset += message.content().size();</span>
-<span class="fc" id="L191">                    continue;</span>
+<span class="fc" id="L191">                    params = params.toBuilder().addMessage(message).build();</span>
+<span class="fc" id="L192">                    indexOffset += message.content().size();</span>
+<span class="fc" id="L193">                    continue;</span>
                 }
                 break;
             }
-<span class="fc" id="L195">        } catch (Expired e) {</span>
-<span class="fc" id="L196">            stopReason = &quot;timeout&quot;;</span>
-<span class="fc" id="L197">            sink.accept(new TraceEvent.Failure(MSG_TIMEOUT, &quot;timeout&quot;));</span>
-<span class="fc" id="L198">        } catch (RuntimeException e) {</span>
-<span class="fc" id="L199">            stopReason = &quot;error&quot;;</span>
-<span class="fc" id="L200">            sink.accept(failure(e));</span>
-<span class="fc" id="L201">        }</span>
-<span class="fc" id="L202">        Usage usage = sum(passes);</span>
-<span class="fc" id="L203">        BigDecimal cost = pricing.cost(passes);</span>
-<span class="fc" id="L204">        sink.accept(new TraceEvent.Done(stopReason, properties.model(), usage, cost.toPlainString(), true));</span>
-<span class="fc" id="L205">        return new Outcome(stopReason, usage, cost);</span>
+<span class="fc" id="L197">        } catch (Expired e) {</span>
+<span class="fc" id="L198">            stopReason = &quot;timeout&quot;;</span>
+<span class="fc" id="L199">            sink.accept(new TraceEvent.Failure(MSG_TIMEOUT, &quot;timeout&quot;));</span>
+<span class="fc" id="L200">        } catch (RuntimeException e) {</span>
+<span class="fc" id="L201">            stopReason = &quot;error&quot;;</span>
+<span class="fc" id="L202">            sink.accept(failure(e));</span>
+<span class="fc" id="L203">        }</span>
+<span class="fc" id="L204">        Usage usage = sum(passes);</span>
+<span class="fc" id="L205">        BigDecimal cost = pricing.cost(passes);</span>
+<span class="fc" id="L206">        sink.accept(new TraceEvent.Done(stopReason, properties.model(), usage, cost.toPlainString(), true));</span>
+<span class="fc" id="L207">        return new Outcome(stopReason, usage, cost);</span>
     }
 
     /**
      * Typed SDK errors become a friendly message. The log gets the status code and, for API errors, Anthropic's error
      * type, request id and message ({@link #describe}): never the key, the token or the visitor's task.
      */
-<span class="fc" id="L212">    private static final Pattern URL = Pattern.compile(&quot;https?://\\S+&quot;);</span>
+<span class="fc" id="L214">    private static final Pattern URL = Pattern.compile(&quot;https?://\\S+&quot;);</span>
 
     static final int MAX_LOGGED_MESSAGE = 300;
 
@@ -219,56 +221,56 @@ final class PlaygroundAgent {
      * {@value #MAX_LOGGED_MESSAGE} characters.
      */
     static String describe(AnthropicServiceException e) {
-<span class="fc" id="L222">        String type = e.errorType().map(Object::toString).orElse(&quot;unknown&quot;);</span>
-<span class="fc" id="L223">        String requestId = e.requestId().orElse(&quot;none&quot;);</span>
-<span class="fc" id="L224">        String message = e.apiMessage()</span>
-<span class="fc" id="L225">                .map(m -&gt; URL.matcher(m).replaceAll(&quot;&lt;url&gt;&quot;))</span>
-<span class="fc bfc" id="L226" title="All 2 branches covered.">                .map(m -&gt; m.length() &gt; MAX_LOGGED_MESSAGE ? m.substring(0, MAX_LOGGED_MESSAGE) + &quot;...&quot; : m)</span>
-<span class="fc" id="L227">                .orElse(&quot;&quot;);</span>
-<span class="fc" id="L228">        return &quot;type=&quot; + type + &quot; request_id=&quot; + requestId + &quot; message=\&quot;&quot; + message + &quot;\&quot;&quot;;</span>
+<span class="fc" id="L224">        String type = e.errorType().map(Object::toString).orElse(&quot;unknown&quot;);</span>
+<span class="fc" id="L225">        String requestId = e.requestId().orElse(&quot;none&quot;);</span>
+<span class="fc" id="L226">        String message = e.apiMessage()</span>
+<span class="fc" id="L227">                .map(m -&gt; URL.matcher(m).replaceAll(&quot;&lt;url&gt;&quot;))</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">                .map(m -&gt; m.length() &gt; MAX_LOGGED_MESSAGE ? m.substring(0, MAX_LOGGED_MESSAGE) + &quot;...&quot; : m)</span>
+<span class="fc" id="L229">                .orElse(&quot;&quot;);</span>
+<span class="fc" id="L230">        return &quot;type=&quot; + type + &quot; request_id=&quot; + requestId + &quot; message=\&quot;&quot; + message + &quot;\&quot;&quot;;</span>
     }
 
     TraceEvent.Failure failure(RuntimeException e) {
-<span class="pc bpc" id="L232" title="2 of 10 branches missed.">        return switch (e) {</span>
-<span class="nc" id="L233">            case StreamEndedEarly ignored -&gt; {</span>
-<span class="nc" id="L234">                log.warn(&quot;playground stream ended before message_stop&quot;);</span>
-<span class="nc" id="L235">                yield new TraceEvent.Failure(MSG_INTERRUPTED, &quot;stream_error&quot;);</span>
+<span class="pc bpc" id="L234" title="2 of 10 branches missed.">        return switch (e) {</span>
+            case StreamEndedEarly _ -&gt; {
+<span class="nc" id="L236">                log.warn(&quot;playground stream ended before message_stop&quot;);</span>
+<span class="nc" id="L237">                yield new TraceEvent.Failure(MSG_INTERRUPTED, &quot;stream_error&quot;);</span>
             }
-<span class="fc" id="L237">            case SseException s -&gt; {</span>
-<span class="fc" id="L238">                log.warn(&quot;playground stream failed mid-answer: {}&quot;, s.getClass().getSimpleName());</span>
-<span class="fc" id="L239">                yield new TraceEvent.Failure(MSG_INTERRUPTED, &quot;stream_error&quot;);</span>
+<span class="fc" id="L239">            case SseException s -&gt; {</span>
+<span class="fc" id="L240">                log.warn(&quot;playground stream failed mid-answer: {}&quot;, s.getClass().getSimpleName());</span>
+<span class="fc" id="L241">                yield new TraceEvent.Failure(MSG_INTERRUPTED, &quot;stream_error&quot;);</span>
             }
-<span class="fc" id="L241">            case RateLimitException r -&gt; {</span>
-<span class="fc" id="L242">                log.warn(&quot;anthropic rate limit after retries: {} {}&quot;, r.statusCode(), describe(r));</span>
-<span class="fc" id="L243">                yield new TraceEvent.Failure(MSG_BUSY, &quot;rate_limited&quot;);</span>
+<span class="fc" id="L243">            case RateLimitException r -&gt; {</span>
+<span class="fc" id="L244">                log.warn(&quot;anthropic rate limit after retries: {} {}&quot;, r.statusCode(), describe(r));</span>
+<span class="fc" id="L245">                yield new TraceEvent.Failure(MSG_BUSY, &quot;rate_limited&quot;);</span>
             }
-<span class="nc" id="L245">            case OverloadedException o -&gt; {</span>
-<span class="nc" id="L246">                log.warn(&quot;anthropic overloaded after retries: {} {}&quot;, o.statusCode(), describe(o));</span>
-<span class="nc" id="L247">                yield new TraceEvent.Failure(MSG_UNAVAILABLE, &quot;unavailable&quot;);</span>
+<span class="nc" id="L247">            case OverloadedException o -&gt; {</span>
+<span class="nc" id="L248">                log.warn(&quot;anthropic overloaded after retries: {} {}&quot;, o.statusCode(), describe(o));</span>
+<span class="nc" id="L249">                yield new TraceEvent.Failure(MSG_UNAVAILABLE, &quot;unavailable&quot;);</span>
             }
-<span class="fc" id="L249">            case InternalServerException i -&gt; {</span>
-<span class="fc" id="L250">                log.warn(&quot;anthropic server error after retries: {} {}&quot;, i.statusCode(), describe(i));</span>
-<span class="fc" id="L251">                yield new TraceEvent.Failure(MSG_UNAVAILABLE, &quot;unavailable&quot;);</span>
+<span class="fc" id="L251">            case InternalServerException i -&gt; {</span>
+<span class="fc" id="L252">                log.warn(&quot;anthropic server error after retries: {} {}&quot;, i.statusCode(), describe(i));</span>
+<span class="fc" id="L253">                yield new TraceEvent.Failure(MSG_UNAVAILABLE, &quot;unavailable&quot;);</span>
             }
-<span class="fc" id="L253">            case UnauthorizedException u -&gt; {</span>
-<span class="fc" id="L254">                log.error(&quot;anthropic rejected the API key: {} {}&quot;, u.statusCode(), describe(u));</span>
-<span class="fc" id="L255">                yield new TraceEvent.Failure(MSG_MISCONFIGURED, &quot;misconfigured&quot;);</span>
+<span class="fc" id="L255">            case UnauthorizedException u -&gt; {</span>
+<span class="fc" id="L256">                log.error(&quot;anthropic rejected the API key: {} {}&quot;, u.statusCode(), describe(u));</span>
+<span class="fc" id="L257">                yield new TraceEvent.Failure(MSG_MISCONFIGURED, &quot;misconfigured&quot;);</span>
             }
-<span class="fc" id="L257">            case PermissionDeniedException p -&gt; {</span>
-<span class="fc" id="L258">                log.error(&quot;anthropic denied the request: {} {}&quot;, p.statusCode(), describe(p));</span>
-<span class="fc" id="L259">                yield new TraceEvent.Failure(MSG_MISCONFIGURED, &quot;misconfigured&quot;);</span>
+<span class="fc" id="L259">            case PermissionDeniedException p -&gt; {</span>
+<span class="fc" id="L260">                log.error(&quot;anthropic denied the request: {} {}&quot;, p.statusCode(), describe(p));</span>
+<span class="fc" id="L261">                yield new TraceEvent.Failure(MSG_MISCONFIGURED, &quot;misconfigured&quot;);</span>
             }
-<span class="fc" id="L261">            case BadRequestException b -&gt; {</span>
-<span class="fc" id="L262">                log.warn(&quot;anthropic rejected the request: {} {}&quot;, b.statusCode(), describe(b));</span>
-<span class="fc" id="L263">                yield new TraceEvent.Failure(MSG_REJECTED, &quot;rejected&quot;);</span>
+<span class="fc" id="L263">            case BadRequestException b -&gt; {</span>
+<span class="fc" id="L264">                log.warn(&quot;anthropic rejected the request: {} {}&quot;, b.statusCode(), describe(b));</span>
+<span class="fc" id="L265">                yield new TraceEvent.Failure(MSG_REJECTED, &quot;rejected&quot;);</span>
             }
-<span class="fc" id="L265">            case AnthropicServiceException a -&gt; {</span>
-<span class="fc" id="L266">                log.warn(&quot;anthropic error: {} {}&quot;, a.statusCode(), describe(a));</span>
-<span class="pc bpc" id="L267" title="1 of 2 branches missed.">                yield new TraceEvent.Failure(a.statusCode() &gt;= 500 ? MSG_UNAVAILABLE : MSG_FAILED, &quot;upstream_error&quot;);</span>
+<span class="fc" id="L267">            case AnthropicServiceException a -&gt; {</span>
+<span class="fc" id="L268">                log.warn(&quot;anthropic error: {} {}&quot;, a.statusCode(), describe(a));</span>
+<span class="pc bpc" id="L269" title="1 of 2 branches missed.">                yield new TraceEvent.Failure(a.statusCode() &gt;= 500 ? MSG_UNAVAILABLE : MSG_FAILED, &quot;upstream_error&quot;);</span>
             }
             default -&gt; {
-<span class="fc" id="L270">                log.warn(&quot;playground run failed: {}&quot;, e.getClass().getSimpleName());</span>
-<span class="fc" id="L271">                yield new TraceEvent.Failure(MSG_FAILED, &quot;failed&quot;);</span>
+<span class="fc" id="L272">                log.warn(&quot;playground run failed: {}&quot;, e.getClass().getSimpleName());</span>
+<span class="fc" id="L273">                yield new TraceEvent.Failure(MSG_FAILED, &quot;failed&quot;);</span>
             }
         };
     }
@@ -278,210 +280,210 @@ final class PlaygroundAgent {
      * iterations are read from the final message_delta event: the SDK's accumulator (3.17) keeps only some of them.
      */
     List&lt;Tokens&gt; tokensOf(BetaMessage message, List&lt;BetaMessageDeltaUsage.Iteration&gt; deltaIterations) {
-<span class="fc" id="L281">        BetaUsage usage = message.usage();</span>
+<span class="fc" id="L283">        BetaUsage usage = message.usage();</span>
         List&lt;Tokens&gt; iterations;
         try {
-<span class="fc" id="L284">            iterations = new ArrayList&lt;&gt;();</span>
-<span class="fc bfc" id="L285" title="All 2 branches covered.">            for (BetaMessageDeltaUsage.Iteration it : deltaIterations) {</span>
-<span class="fc bfc" id="L286" title="All 2 branches covered.">                if (it.isMessage()) {</span>
-<span class="fc" id="L287">                    iterations.add(tokens(it.asMessage(), message));</span>
-<span class="pc bpc" id="L288" title="1 of 2 branches missed.">                } else if (it.isFallbackMessage()) {</span>
-<span class="fc" id="L289">                    iterations.add(tokens(it.asFallbackMessage()));</span>
+<span class="fc" id="L286">            iterations = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">            for (BetaMessageDeltaUsage.Iteration it : deltaIterations) {</span>
+<span class="fc bfc" id="L288" title="All 2 branches covered.">                if (it.isMessage()) {</span>
+<span class="fc" id="L289">                    iterations.add(tokens(it.asMessage(), message));</span>
+<span class="pc bpc" id="L290" title="1 of 2 branches missed.">                } else if (it.isFallbackMessage()) {</span>
+<span class="fc" id="L291">                    iterations.add(tokens(it.asFallbackMessage()));</span>
                 }
-<span class="fc" id="L291">            }</span>
-<span class="fc bfc" id="L292" title="All 2 branches covered.">            if (iterations.isEmpty()) {</span>
-<span class="pc bpc" id="L293" title="1 of 2 branches missed.">                for (BetaUsage.Iteration it : usage.iterations().orElse(List.of())) {</span>
-<span class="nc bnc" id="L294" title="All 2 branches missed.">                    if (it.isMessage()) {</span>
-<span class="nc" id="L295">                        iterations.add(tokens(it.asMessage(), message));</span>
-<span class="nc bnc" id="L296" title="All 2 branches missed.">                    } else if (it.isFallbackMessage()) {</span>
-<span class="nc" id="L297">                        iterations.add(tokens(it.asFallbackMessage()));</span>
+<span class="fc" id="L293">            }</span>
+<span class="fc bfc" id="L294" title="All 2 branches covered.">            if (iterations.isEmpty()) {</span>
+<span class="pc bpc" id="L295" title="1 of 2 branches missed.">                for (BetaUsage.Iteration it : usage.iterations().orElse(List.of())) {</span>
+<span class="nc bnc" id="L296" title="All 2 branches missed.">                    if (it.isMessage()) {</span>
+<span class="nc" id="L297">                        iterations.add(tokens(it.asMessage(), message));</span>
+<span class="nc bnc" id="L298" title="All 2 branches missed.">                    } else if (it.isFallbackMessage()) {</span>
+<span class="nc" id="L299">                        iterations.add(tokens(it.asFallbackMessage()));</span>
                     }
-<span class="nc" id="L299">                }</span>
+<span class="nc" id="L301">                }</span>
             }
-<span class="fc" id="L301">        } catch (AnthropicInvalidDataException e) {</span>
+<span class="fc" id="L303">        } catch (AnthropicInvalidDataException e) {</span>
             // A usage shape this SDK version cannot read must not turn a finished run into an error.
-<span class="fc" id="L303">            log.warn(</span>
+<span class="fc" id="L305">            log.warn(</span>
                     &quot;usage.iterations unreadable, using the top-level usage: {}&quot;,
-<span class="fc" id="L305">                    e.getClass().getSimpleName());</span>
-<span class="fc" id="L306">            iterations = List.of();</span>
-<span class="fc" id="L307">        }</span>
-<span class="fc bfc" id="L308" title="All 2 branches covered.">        if (!iterations.isEmpty()) {</span>
-<span class="fc" id="L309">            return iterations;</span>
+<span class="fc" id="L307">                    e.getClass().getSimpleName());</span>
+<span class="fc" id="L308">            iterations = List.of();</span>
+<span class="fc" id="L309">        }</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">        if (!iterations.isEmpty()) {</span>
+<span class="fc" id="L311">            return iterations;</span>
         }
-<span class="fc" id="L311">        return List.of(new Tokens(</span>
-<span class="fc" id="L312">                message.model().asString(),</span>
-<span class="fc" id="L313">                usage.inputTokens(),</span>
-<span class="fc" id="L314">                usage.outputTokens(),</span>
-<span class="fc" id="L315">                usage.cacheCreationInputTokens().orElse(0L),</span>
-<span class="fc" id="L316">                usage.cacheReadInputTokens().orElse(0L)));</span>
+<span class="fc" id="L313">        return List.of(new Tokens(</span>
+<span class="fc" id="L314">                message.model().asString(),</span>
+<span class="fc" id="L315">                usage.inputTokens(),</span>
+<span class="fc" id="L316">                usage.outputTokens(),</span>
+<span class="fc" id="L317">                usage.cacheCreationInputTokens().orElse(0L),</span>
+<span class="fc" id="L318">                usage.cacheReadInputTokens().orElse(0L)));</span>
     }
 
     private static Tokens tokens(BetaMessageIterationUsage m, BetaMessage message) {
-<span class="fc" id="L320">        return new Tokens(</span>
-<span class="fc" id="L321">                m.model().map(x -&gt; x.asString()).orElse(message.model().asString()),</span>
-<span class="fc" id="L322">                m.inputTokens(),</span>
-<span class="fc" id="L323">                m.outputTokens(),</span>
-<span class="fc" id="L324">                m.cacheCreationInputTokens(),</span>
-<span class="fc" id="L325">                m.cacheReadInputTokens());</span>
+<span class="fc" id="L322">        return new Tokens(</span>
+<span class="fc" id="L323">                m.model().map(x -&gt; x.asString()).orElse(message.model().asString()),</span>
+<span class="fc" id="L324">                m.inputTokens(),</span>
+<span class="fc" id="L325">                m.outputTokens(),</span>
+<span class="fc" id="L326">                m.cacheCreationInputTokens(),</span>
+<span class="fc" id="L327">                m.cacheReadInputTokens());</span>
     }
 
     private static Tokens tokens(BetaFallbackMessageIterationUsage f) {
-<span class="fc" id="L329">        return new Tokens(</span>
-<span class="fc" id="L330">                f.model().asString(),</span>
-<span class="fc" id="L331">                f.inputTokens(),</span>
-<span class="fc" id="L332">                f.outputTokens(),</span>
-<span class="fc" id="L333">                f.cacheCreationInputTokens(),</span>
-<span class="fc" id="L334">                f.cacheReadInputTokens());</span>
+<span class="fc" id="L331">        return new Tokens(</span>
+<span class="fc" id="L332">                f.model().asString(),</span>
+<span class="fc" id="L333">                f.inputTokens(),</span>
+<span class="fc" id="L334">                f.outputTokens(),</span>
+<span class="fc" id="L335">                f.cacheCreationInputTokens(),</span>
+<span class="fc" id="L336">                f.cacheReadInputTokens());</span>
     }
 
     private static Usage sum(List&lt;Tokens&gt; passes) {
-<span class="fc" id="L338">        return new Usage(</span>
-<span class="fc" id="L339">                passes.stream().mapToLong(Tokens::input).sum(),</span>
-<span class="fc" id="L340">                passes.stream().mapToLong(Tokens::output).sum(),</span>
-<span class="fc" id="L341">                passes.stream().mapToLong(Tokens::cacheWrite).sum(),</span>
-<span class="fc" id="L342">                passes.stream().mapToLong(Tokens::cacheRead).sum());</span>
+<span class="fc" id="L340">        return new Usage(</span>
+<span class="fc" id="L341">                passes.stream().mapToLong(Tokens::input).sum(),</span>
+<span class="fc" id="L342">                passes.stream().mapToLong(Tokens::output).sum(),</span>
+<span class="fc" id="L343">                passes.stream().mapToLong(Tokens::cacheWrite).sum(),</span>
+<span class="fc" id="L344">                passes.stream().mapToLong(Tokens::cacheRead).sum());</span>
     }
 
     private static final class Expired extends RuntimeException {
         Expired() {
-<span class="fc" id="L347">            super(null, null, false, false);</span>
-<span class="fc" id="L348">        }</span>
+<span class="fc" id="L349">            super(null, null, false, false);</span>
+<span class="fc" id="L350">        }</span>
     }
 
     /** The response ended without message_stop (a dropped connection the SDK did not report). */
     private static final class StreamEndedEarly extends RuntimeException {
         StreamEndedEarly() {
-<span class="nc" id="L354">            super(null, null, false, false);</span>
-<span class="nc" id="L355">        }</span>
+<span class="nc" id="L356">            super(null, null, false, false);</span>
+<span class="nc" id="L357">        }</span>
     }
 
     /** One streamed response: forwards trace events as blocks arrive and accumulates the final message. */
     private final class Pass {
         private final Consumer&lt;TraceEvent&gt; sink;
         private final long indexOffset;
-<span class="fc" id="L362">        private final BetaMessageAccumulator accumulator = BetaMessageAccumulator.create();</span>
-<span class="fc" id="L363">        private final Map&lt;Long, BetaMcpToolUseBlock&gt; toolUses = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L364">        private final Map&lt;Long, StringBuilder&gt; toolInput = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L365">        private final Set&lt;Long&gt; textBlocks = new HashSet&lt;&gt;();</span>
-<span class="fc" id="L366">        private String model = properties.model();</span>
+<span class="fc" id="L364">        private final BetaMessageAccumulator accumulator = BetaMessageAccumulator.create();</span>
+<span class="fc" id="L365">        private final Map&lt;Long, BetaMcpToolUseBlock&gt; toolUses = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L366">        private final Map&lt;Long, StringBuilder&gt; toolInput = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L367">        private final Set&lt;Long&gt; textBlocks = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L368">        private String model = properties.model();</span>
         private long input;
         private long output;
         private long cacheWrite;
         private long cacheRead;
         private boolean stopped;
-<span class="fc" id="L372">        private List&lt;BetaMessageDeltaUsage.Iteration&gt; deltaIterations = List.of();</span>
+<span class="fc" id="L374">        private List&lt;BetaMessageDeltaUsage.Iteration&gt; deltaIterations = List.of();</span>
 
-<span class="fc" id="L374">        Pass(Consumer&lt;TraceEvent&gt; sink, long indexOffset) {</span>
-<span class="fc" id="L375">            this.sink = sink;</span>
-<span class="fc" id="L376">            this.indexOffset = indexOffset;</span>
-<span class="fc" id="L377">        }</span>
+<span class="fc" id="L376">        Pass(Consumer&lt;TraceEvent&gt; sink, long indexOffset) {</span>
+<span class="fc" id="L377">            this.sink = sink;</span>
+<span class="fc" id="L378">            this.indexOffset = indexOffset;</span>
+<span class="fc" id="L379">        }</span>
 
         void accept(BetaRawMessageStreamEvent event) {
-<span class="fc" id="L380">            accumulator.accumulate(event);</span>
-<span class="fc bfc" id="L381" title="All 2 branches covered.">            if (event.messageStop().isPresent()) {</span>
-<span class="fc" id="L382">                stopped = true;</span>
+<span class="fc" id="L382">            accumulator.accumulate(event);</span>
+<span class="fc bfc" id="L383" title="All 2 branches covered.">            if (event.messageStop().isPresent()) {</span>
+<span class="fc" id="L384">                stopped = true;</span>
             }
-<span class="fc" id="L384">            event.messageStart().ifPresent(start -&gt; {</span>
-<span class="fc" id="L385">                BetaUsage u = start.message().usage();</span>
-<span class="fc" id="L386">                model = start.message().model().asString();</span>
-<span class="fc" id="L387">                input = u.inputTokens();</span>
-<span class="fc" id="L388">                output = u.outputTokens();</span>
-<span class="fc" id="L389">                cacheWrite = u.cacheCreationInputTokens().orElse(0L);</span>
-<span class="fc" id="L390">                cacheRead = u.cacheReadInputTokens().orElse(0L);</span>
-<span class="fc" id="L391">            });</span>
-<span class="fc" id="L392">            event.messageDelta().ifPresent(delta -&gt; {</span>
-<span class="fc" id="L393">                delta.usage().iterations().ifPresent(list -&gt; deltaIterations = list);</span>
-<span class="fc" id="L394">                output = delta.usage().outputTokens();</span>
-<span class="pc" id="L395">                delta.usage().inputTokens().ifPresent(v -&gt; input = v);</span>
-<span class="pc" id="L396">                delta.usage().cacheCreationInputTokens().ifPresent(v -&gt; cacheWrite = v);</span>
-<span class="pc" id="L397">                delta.usage().cacheReadInputTokens().ifPresent(v -&gt; cacheRead = v);</span>
-<span class="fc" id="L398">            });</span>
-<span class="fc" id="L399">            event.contentBlockStart().ifPresent(this::start);</span>
-<span class="fc" id="L400">            event.contentBlockDelta().ifPresent(this::delta);</span>
-<span class="fc" id="L401">            event.contentBlockStop().ifPresent(stop -&gt; {</span>
-<span class="fc" id="L402">                BetaMcpToolUseBlock use = toolUses.remove(stop.index());</span>
-<span class="fc bfc" id="L403" title="All 2 branches covered.">                if (use != null) {</span>
-<span class="fc" id="L404">                    sink.accept(new TraceEvent.ToolUse(</span>
-<span class="fc" id="L405">                            use.id(), use.name(), use.serverName(), input(use, toolInput.remove(stop.index()))));</span>
+<span class="fc" id="L386">            event.messageStart().ifPresent(start -&gt; {</span>
+<span class="fc" id="L387">                BetaUsage u = start.message().usage();</span>
+<span class="fc" id="L388">                model = start.message().model().asString();</span>
+<span class="fc" id="L389">                input = u.inputTokens();</span>
+<span class="fc" id="L390">                output = u.outputTokens();</span>
+<span class="fc" id="L391">                cacheWrite = u.cacheCreationInputTokens().orElse(0L);</span>
+<span class="fc" id="L392">                cacheRead = u.cacheReadInputTokens().orElse(0L);</span>
+<span class="fc" id="L393">            });</span>
+<span class="fc" id="L394">            event.messageDelta().ifPresent(delta -&gt; {</span>
+<span class="fc" id="L395">                delta.usage().iterations().ifPresent(list -&gt; deltaIterations = list);</span>
+<span class="fc" id="L396">                output = delta.usage().outputTokens();</span>
+<span class="pc" id="L397">                delta.usage().inputTokens().ifPresent(v -&gt; input = v);</span>
+<span class="pc" id="L398">                delta.usage().cacheCreationInputTokens().ifPresent(v -&gt; cacheWrite = v);</span>
+<span class="pc" id="L399">                delta.usage().cacheReadInputTokens().ifPresent(v -&gt; cacheRead = v);</span>
+<span class="fc" id="L400">            });</span>
+<span class="fc" id="L401">            event.contentBlockStart().ifPresent(this::start);</span>
+<span class="fc" id="L402">            event.contentBlockDelta().ifPresent(this::delta);</span>
+<span class="fc" id="L403">            event.contentBlockStop().ifPresent(stop -&gt; {</span>
+<span class="fc" id="L404">                BetaMcpToolUseBlock use = toolUses.remove(stop.index());</span>
+<span class="fc bfc" id="L405" title="All 2 branches covered.">                if (use != null) {</span>
+<span class="fc" id="L406">                    sink.accept(new TraceEvent.ToolUse(</span>
+<span class="fc" id="L407">                            use.id(), use.name(), use.serverName(), input(use, toolInput.remove(stop.index()))));</span>
                 }
-<span class="fc" id="L407">            });</span>
-<span class="fc" id="L408">        }</span>
+<span class="fc" id="L409">            });</span>
+<span class="fc" id="L410">        }</span>
 
         private void start(BetaRawContentBlockStartEvent start) {
-<span class="fc" id="L411">            BetaRawContentBlockStartEvent.ContentBlock block = start.contentBlock();</span>
-<span class="fc bfc" id="L412" title="All 2 branches covered.">            if (block.isMcpToolUse()) {</span>
-<span class="fc" id="L413">                toolUses.put(start.index(), block.asMcpToolUse());</span>
-<span class="fc bfc" id="L414" title="All 2 branches covered.">            } else if (block.isMcpToolResult()) {</span>
-<span class="fc" id="L415">                sink.accept(result(block.asMcpToolResult()));</span>
-<span class="fc bfc" id="L416" title="All 2 branches covered.">            } else if (block.isText()) {</span>
-<span class="fc" id="L417">                textBlocks.add(start.index());</span>
-<span class="fc" id="L418">                String text = block.asText().text();</span>
-<span class="pc bpc" id="L419" title="1 of 2 branches missed.">                if (!text.isEmpty()) {</span>
-<span class="nc" id="L420">                    sink.accept(new TraceEvent.Text(indexOffset + start.index(), text));</span>
+<span class="fc" id="L413">            BetaRawContentBlockStartEvent.ContentBlock block = start.contentBlock();</span>
+<span class="fc bfc" id="L414" title="All 2 branches covered.">            if (block.isMcpToolUse()) {</span>
+<span class="fc" id="L415">                toolUses.put(start.index(), block.asMcpToolUse());</span>
+<span class="fc bfc" id="L416" title="All 2 branches covered.">            } else if (block.isMcpToolResult()) {</span>
+<span class="fc" id="L417">                sink.accept(result(block.asMcpToolResult()));</span>
+<span class="fc bfc" id="L418" title="All 2 branches covered.">            } else if (block.isText()) {</span>
+<span class="fc" id="L419">                textBlocks.add(start.index());</span>
+<span class="fc" id="L420">                String text = block.asText().text();</span>
+<span class="pc bpc" id="L421" title="1 of 2 branches missed.">                if (!text.isEmpty()) {</span>
+<span class="nc" id="L422">                    sink.accept(new TraceEvent.Text(indexOffset + start.index(), text));</span>
                 }
-<span class="pc bpc" id="L422" title="1 of 2 branches missed.">            } else if (block.isFallback()) {</span>
-<span class="fc" id="L423">                var fallback = block.asFallback();</span>
-<span class="fc" id="L424">                sink.accept(new TraceEvent.Fallback(</span>
-<span class="fc" id="L425">                        fallback.from().model().asString(),</span>
-<span class="fc" id="L426">                        fallback.to().model().asString()));</span>
+<span class="pc bpc" id="L424" title="1 of 2 branches missed.">            } else if (block.isFallback()) {</span>
+<span class="fc" id="L425">                var fallback = block.asFallback();</span>
+<span class="fc" id="L426">                sink.accept(new TraceEvent.Fallback(</span>
+<span class="fc" id="L427">                        fallback.from().model().asString(),</span>
+<span class="fc" id="L428">                        fallback.to().model().asString()));</span>
             }
-<span class="fc" id="L428">        }</span>
+<span class="fc" id="L430">        }</span>
 
         private void delta(BetaRawContentBlockDeltaEvent delta) {
-<span class="fc" id="L431">            long index = delta.index();</span>
-<span class="fc" id="L432">            delta.delta().inputJson().ifPresent(j -&gt; {</span>
-<span class="pc bpc" id="L433" title="1 of 2 branches missed.">                if (toolUses.containsKey(index)) {</span>
-<span class="fc" id="L434">                    toolInput.computeIfAbsent(index, k -&gt; new StringBuilder()).append(j.partialJson());</span>
+<span class="fc" id="L433">            long index = delta.index();</span>
+<span class="fc" id="L434">            delta.delta().inputJson().ifPresent(j -&gt; {</span>
+<span class="pc bpc" id="L435" title="1 of 2 branches missed.">                if (toolUses.containsKey(index)) {</span>
+<span class="fc" id="L436">                    toolInput.computeIfAbsent(index, k -&gt; new StringBuilder()).append(j.partialJson());</span>
                 }
-<span class="fc" id="L436">            });</span>
-<span class="fc" id="L437">            delta.delta().text().ifPresent(t -&gt; {</span>
-<span class="pc bpc" id="L438" title="2 of 4 branches missed.">                if (textBlocks.contains(index) &amp;&amp; !t.text().isEmpty()) {</span>
-<span class="fc" id="L439">                    sink.accept(new TraceEvent.Text(indexOffset + index, t.text()));</span>
+<span class="fc" id="L438">            });</span>
+<span class="fc" id="L439">            delta.delta().text().ifPresent(t -&gt; {</span>
+<span class="pc bpc" id="L440" title="2 of 4 branches missed.">                if (textBlocks.contains(index) &amp;&amp; !t.text().isEmpty()) {</span>
+<span class="fc" id="L441">                    sink.accept(new TraceEvent.Text(indexOffset + index, t.text()));</span>
                 }
-<span class="fc" id="L441">            });</span>
-<span class="fc" id="L442">        }</span>
+<span class="fc" id="L443">            });</span>
+<span class="fc" id="L444">        }</span>
 
         /** The tool's arguments: the streamed JSON when there was any, else the input of the start block. */
         private Object input(BetaMcpToolUseBlock use, StringBuilder streamed) {
             try {
-<span class="pc bpc" id="L447" title="2 of 4 branches missed.">                String text = streamed != null &amp;&amp; !streamed.isEmpty()</span>
-<span class="fc" id="L448">                        ? streamed.toString()</span>
-<span class="pc" id="L449">                        : ObjectMappers.jsonMapper().writeValueAsString(use._input());</span>
-<span class="fc" id="L450">                return json.readTree(text);</span>
-<span class="nc" id="L451">            } catch (Exception e) {</span>
-<span class="nc bnc" id="L452" title="All 2 branches missed.">                return streamed == null ? &quot;{}&quot; : streamed.toString();</span>
+<span class="pc bpc" id="L449" title="2 of 4 branches missed.">                String text = streamed != null &amp;&amp; !streamed.isEmpty()</span>
+<span class="fc" id="L450">                        ? streamed.toString()</span>
+<span class="pc" id="L451">                        : ObjectMappers.jsonMapper().writeValueAsString(use._input());</span>
+<span class="fc" id="L452">                return json.readTree(text);</span>
+<span class="nc" id="L453">            } catch (Exception e) {</span>
+<span class="nc bnc" id="L454" title="All 2 branches missed.">                return streamed == null ? &quot;{}&quot; : streamed.toString();</span>
             }
         }
 
         BetaMessage message() {
-<span class="fc" id="L457">            return accumulator.message();</span>
+<span class="fc" id="L459">            return accumulator.message();</span>
         }
 
         boolean finished() {
-<span class="fc" id="L461">            return stopped;</span>
+<span class="fc" id="L463">            return stopped;</span>
         }
 
         List&lt;BetaMessageDeltaUsage.Iteration&gt; deltaIterations() {
-<span class="fc" id="L465">            return deltaIterations;</span>
+<span class="fc" id="L467">            return deltaIterations;</span>
         }
 
         List&lt;Tokens&gt; tokensSoFar() {
-<span class="fc bfc" id="L469" title="All 2 branches covered.">            return input + output + cacheWrite + cacheRead == 0</span>
-<span class="fc" id="L470">                    ? List.of()</span>
-<span class="fc" id="L471">                    : List.of(new Tokens(model, input, output, cacheWrite, cacheRead));</span>
+<span class="fc bfc" id="L471" title="All 2 branches covered.">            return input + output + cacheWrite + cacheRead == 0</span>
+<span class="fc" id="L472">                    ? List.of()</span>
+<span class="fc" id="L473">                    : List.of(new Tokens(model, input, output, cacheWrite, cacheRead));</span>
         }
     }
 
     static TraceEvent.ToolResult result(BetaMcpToolResultBlock block) {
-<span class="fc" id="L476">        BetaMcpToolResultBlock.Content content = block.content();</span>
-<span class="fc bfc" id="L477" title="All 2 branches covered.">        String text = content.isString()</span>
-<span class="fc" id="L478">                ? content.asString()</span>
-<span class="fc" id="L479">                : content.betaMcpToolResultBlock().orElse(List.of()).stream()</span>
-<span class="fc" id="L480">                        .map(BetaTextBlock::text)</span>
-<span class="fc" id="L481">                        .collect(Collectors.joining(&quot;\n&quot;));</span>
-<span class="fc bfc" id="L482" title="All 2 branches covered.">        boolean truncated = text.length() &gt; SUMMARY_LENGTH;</span>
-<span class="fc bfc" id="L483" title="All 2 branches covered.">        String summary = truncated ? text.substring(0, SUMMARY_LENGTH) + &quot;…&quot; : text;</span>
-<span class="fc" id="L484">        return new TraceEvent.ToolResult(block.toolUseId(), block.isError(), summary, truncated);</span>
+<span class="fc" id="L478">        BetaMcpToolResultBlock.Content content = block.content();</span>
+<span class="fc bfc" id="L479" title="All 2 branches covered.">        String text = content.isString()</span>
+<span class="fc" id="L480">                ? content.asString()</span>
+<span class="fc" id="L481">                : content.betaMcpToolResultBlock().orElse(List.of()).stream()</span>
+<span class="fc" id="L482">                        .map(BetaTextBlock::text)</span>
+<span class="fc" id="L483">                        .collect(Collectors.joining(&quot;\n&quot;));</span>
+<span class="fc bfc" id="L484" title="All 2 branches covered.">        boolean truncated = text.length() &gt; SUMMARY_LENGTH;</span>
+<span class="fc bfc" id="L485" title="All 2 branches covered.">        String summary = truncated ? text.substring(0, SUMMARY_LENGTH) + &quot;…&quot; : text;</span>
+<span class="fc" id="L486">        return new TraceEvent.ToolResult(block.toolUseId(), block.isError(), summary, truncated);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

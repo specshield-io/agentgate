@@ -203,11 +203,11 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
     static URI typeFor(Exception ex, int status) {
 <span class="pc bpc" id="L205" title="1 of 6 branches missed.">        return switch (ex) {</span>
-<span class="fc" id="L206">            case MissingRequestHeaderException ignored -&gt; ProblemTypes.MISSING_HEADER;</span>
-<span class="nc" id="L207">            case NoResourceFoundException ignored -&gt; ProblemTypes.NOT_FOUND;</span>
-<span class="fc" id="L208">            case HttpRequestMethodNotSupportedException ignored -&gt; ProblemTypes.METHOD_NOT_ALLOWED;</span>
-<span class="fc" id="L209">            case HttpMediaTypeNotSupportedException ignored -&gt; ProblemTypes.UNSUPPORTED_MEDIA_TYPE;</span>
-<span class="fc" id="L210">            case HttpMediaTypeNotAcceptableException ignored -&gt; ProblemTypes.NOT_ACCEPTABLE;</span>
+<span class="fc" id="L206">            case MissingRequestHeaderException _ -&gt; ProblemTypes.MISSING_HEADER;</span>
+<span class="nc" id="L207">            case NoResourceFoundException _ -&gt; ProblemTypes.NOT_FOUND;</span>
+<span class="fc" id="L208">            case HttpRequestMethodNotSupportedException _ -&gt; ProblemTypes.METHOD_NOT_ALLOWED;</span>
+<span class="fc" id="L209">            case HttpMediaTypeNotSupportedException _ -&gt; ProblemTypes.UNSUPPORTED_MEDIA_TYPE;</span>
+<span class="fc" id="L210">            case HttpMediaTypeNotAcceptableException _ -&gt; ProblemTypes.NOT_ACCEPTABLE;</span>
 <span class="fc" id="L211">            default -&gt; ProblemTypes.forStatus(status);</span>
         };
     }

@@ -234,15 +234,17 @@ class PlaygroundService {
 <span class="fc" id="L234">                    .map(t -&gt; new Task(t.prompt(), &quot;task-&quot; + t.id()))</span>
 <span class="fc" id="L235">                    .orElseThrow(() -&gt; invalid(&quot;taskId must be 1 to &quot; + CannedTasks.ALL.size() + &quot;.&quot;));</span>
         }
-<span class="fc" id="L237">        String clean = text.replaceAll(&quot;[\\p{Cc}&amp;&amp;[^\\n\\t]]&quot;, &quot;&quot;).strip();</span>
-<span class="pc bpc" id="L238" title="1 of 4 branches missed.">        if (clean.isEmpty() || clean.codePointCount(0, clean.length()) &gt; PlaygroundProperties.MAX_TEXT_LENGTH) {</span>
-<span class="fc" id="L239">            throw invalid(&quot;Your task must be 1 to &quot; + PlaygroundProperties.MAX_TEXT_LENGTH + &quot; characters.&quot;);</span>
+<span class="fc" id="L237">        String clean = java.util.Objects.requireNonNull(text, &quot;text&quot;)</span>
+<span class="fc" id="L238">                .replaceAll(&quot;[\\p{Cc}&amp;&amp;[^\\n\\t]]&quot;, &quot;&quot;)</span>
+<span class="fc" id="L239">                .strip();</span>
+<span class="pc bpc" id="L240" title="1 of 4 branches missed.">        if (clean.isEmpty() || clean.codePointCount(0, clean.length()) &gt; PlaygroundProperties.MAX_TEXT_LENGTH) {</span>
+<span class="fc" id="L241">            throw invalid(&quot;Your task must be 1 to &quot; + PlaygroundProperties.MAX_TEXT_LENGTH + &quot; characters.&quot;);</span>
         }
-<span class="fc" id="L241">        return new Task(clean, &quot;custom&quot;);</span>
+<span class="fc" id="L243">        return new Task(clean, &quot;custom&quot;);</span>
     }
 
     private static PlaygroundException invalid(String detail) {
-<span class="fc" id="L245">        return PlaygroundException.of(HttpStatus.BAD_REQUEST, ProblemTypes.VALIDATION, &quot;Invalid request&quot;, detail);</span>
+<span class="fc" id="L247">        return PlaygroundException.of(HttpStatus.BAD_REQUEST, ProblemTypes.VALIDATION, &quot;Invalid request&quot;, detail);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

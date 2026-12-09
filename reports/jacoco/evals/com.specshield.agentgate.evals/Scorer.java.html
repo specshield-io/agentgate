@@ -141,7 +141,7 @@ public final class Scorer {
                 case &quot;one_of&quot; -&gt;
 <span class="pc bpc" id="L142" title="1 of 4 branches missed.">                    operand instanceof List&lt;?&gt; options &amp;&amp; options.stream().anyMatch(o -&gt; same(o, value));</span>
 <span class="fc bfc" id="L143" title="All 2 branches covered.">                case &quot;not&quot; -&gt; !same(operand, value);</span>
-<span class="pc bpc" id="L144" title="1 of 4 branches missed.">                case &quot;min_length&quot; -&gt; value != null &amp;&amp; value.length() &gt;= Integer.parseInt(String.valueOf(operand));</span>
+<span class="pc bpc" id="L144" title="1 of 4 branches missed.">                case &quot;min_length&quot; -&gt; value != null &amp;&amp; value.length() &gt;= minLength(operand);</span>
 <span class="fc" id="L145">                default -&gt; false;</span>
             };
         }
@@ -159,6 +159,15 @@ public final class Scorer {
     /** For reports: the tool calls a run made, by name. */
     static List&lt;String&gt; names(List&lt;Trace.ToolCall&gt; calls) {
 <span class="fc" id="L161">        return calls.stream().map(Trace.ToolCall::tool).filter(Objects::nonNull).toList();</span>
+    }
+
+    /** A task's {min_length: n}; a malformed task file fails loudly instead of scoring a task wrongly. */
+    static int minLength(Object operand) {
+        try {
+<span class="fc" id="L167">            return Integer.parseInt(String.valueOf(operand));</span>
+<span class="nc" id="L168">        } catch (NumberFormatException e) {</span>
+<span class="nc" id="L169">            throw new IllegalArgumentException(&quot;min_length must be a whole number, got: &quot; + operand, e);</span>
+        }
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

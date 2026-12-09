@@ -1,7 +1,7 @@
 GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
 agentgate-core,com.specshield.agentgate.domain,InvalidInputException,0,4,0,0,0,2,0,1,0,1
 agentgate-core,com.specshield.agentgate.domain,ApprovalAlreadyDecidedException,0,4,0,0,0,2,0,1,0,1
-agentgate-core,com.specshield.agentgate.domain,TicketNumber,0,53,0,10,0,10,0,9,0,4
+agentgate-core,com.specshield.agentgate.domain,TicketNumber,6,53,0,10,2,10,0,9,0,4
 agentgate-core,com.specshield.agentgate.domain,CommentAdded,0,9,0,0,0,1,0,1,0,1
 agentgate-core,com.specshield.agentgate.domain,User,0,33,0,0,0,6,0,1,0,1
 agentgate-core,com.specshield.agentgate.domain,TicketChange,0,24,0,0,0,5,0,1,0,1
@@ -91,7 +91,7 @@ agentgate-core,com.specshield.agentgate.application,StaleVersionException,0,4,0,
 agentgate-core,com.specshield.agentgate.web,ApiDtos.TicketResponse,0,74,0,0,0,15,0,2,0,2
 agentgate-core,com.specshield.agentgate.web,Pages,0,21,0,4,0,5,0,3,0,1
 agentgate-core,com.specshield.agentgate.web,AgentActivityController.new TypeReference() {...},0,3,0,0,0,1,0,1,0,1
-agentgate-core,com.specshield.agentgate.web,ApiExceptionHandler,26,272,7,15,5,50,8,24,1,18
+agentgate-core,com.specshield.agentgate.web,ApiExceptionHandler,23,260,7,15,5,50,8,24,1,18
 agentgate-core,com.specshield.agentgate.web,ApiDtos.RequestCompletionRequest,0,9,0,0,0,1,0,1,0,1
 agentgate-core,com.specshield.agentgate.web,AgentActivityController,0,69,0,0,0,22,0,4,0,4
 agentgate-core,com.specshield.agentgate.web,ApiDtos.CommentResponse,0,33,0,0,0,2,0,2,0,2
