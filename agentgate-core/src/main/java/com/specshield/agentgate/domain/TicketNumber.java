@@ -19,7 +19,11 @@ public record TicketNumber(long value) {
         if (matcher == null || !matcher.matches()) {
             throw new InvalidInputException("ticket number must look like FS-1042");
         }
-        return new TicketNumber(Long.parseLong(matcher.group(1)));
+        try {
+            return new TicketNumber(Long.parseLong(matcher.group(1)));
+        } catch (NumberFormatException e) { // unreachable: at most six digits
+            throw new InvalidInputException("ticket number must look like FS-1042");
+        }
     }
 
     @Override

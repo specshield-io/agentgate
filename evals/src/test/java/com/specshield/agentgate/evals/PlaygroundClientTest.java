@@ -38,8 +38,11 @@ class PlaygroundClientTest {
 
     /** The trace the backend streams (TraceEvent), in Spring's SseEmitter format. */
     static String sse(String... events) {
+        if (events.length % 2 != 0) {
+            throw new IllegalArgumentException("sse(...) takes event name and data pairs");
+        }
         StringBuilder out = new StringBuilder();
-        for (int i = 0; i < events.length; i += 2) {
+        for (int i = 0; i + 1 < events.length; i += 2) {
             out.append("event:")
                     .append(events[i])
                     .append("\ndata:")

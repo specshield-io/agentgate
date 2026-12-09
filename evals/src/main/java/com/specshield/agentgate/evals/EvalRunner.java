@@ -128,7 +128,8 @@ public final class EvalRunner {
             return () -> {};
         }
         return () -> {
-            Process p = new ProcessBuilder("bash", "-c", command).inheritIO().start();
+            Process p =
+                    new ProcessBuilder("/bin/bash", "-c", command).inheritIO().start();
             int exit = p.waitFor();
             if (exit != 0) {
                 throw new IOException("reset command exited with " + exit);

@@ -147,7 +147,9 @@ final class PlaygroundAgent {
         MessageCreateParams params = params(prompt, mcpToken);
         long indexOffset = 0;
         try {
-            for (int turn = 0; turn <= MAX_CONTINUATIONS; turn++) {
+            // Every pass ends in break or throw, except a PAUSE_TURN while turn < MAX_CONTINUATIONS: at most
+            // MAX_CONTINUATIONS + 1 passes.
+            for (int turn = 0; ; turn++) {
                 Pass pass = new Pass(sink, indexOffset);
                 try (StreamResponse<BetaRawMessageStreamEvent> stream =
                         client.beta().messages().createStreaming(params)) {
@@ -230,7 +232,7 @@ final class PlaygroundAgent {
 
     TraceEvent.Failure failure(RuntimeException e) {
         return switch (e) {
-            case StreamEndedEarly ignored -> {
+            case StreamEndedEarly _ -> {
                 log.warn("playground stream ended before message_stop");
                 yield new TraceEvent.Failure(MSG_INTERRUPTED, "stream_error");
             }
