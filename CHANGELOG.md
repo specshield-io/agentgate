@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Production deployment (docs/deploy.md): a `Deploy` workflow that builds both images and deploys the authorization
+  server, then the app, to the shared SpecShield Labs ECS cluster after CI passes on `main`, with smoke tests and
+  rollback. The infrastructure is in specshield-io/ledgerline `infra/envs/prod`.
+- Production database grants as code: the Flyway callback `afterMigrate.sql` grants the application's group role
+  `agentgate_runtime` exactly what it needs, and `TwoDatabaseRolesIT` runs the application as that role. The grant set
+  ADR 0002 used to list by hand lacked `DELETE` on `idempotency_keys`, which the application needs.
+
 ### Security
 
 - Client metadata document fetches can no longer be redirected to an internal address by DNS rebinding: the host is
@@ -16,7 +25,6 @@ All notable changes to this project are documented here. The format follows
 - CodeQL findings: the evals' reset command runs `/bin/bash` by absolute path; a test helper rejects an odd number of
   arguments; the playground's continuation loop states its real bound; a defensive null check and two number
   parses that could not fail now say so; unused pattern variables use `_`.
-
 - Evals scoring (sum-01): a correct answer that named FS-1010 and FS-1011 only to say they were left out (cancelled,
   closed) failed `mentions_none`. The task now uses the new answer check `mentions_only_as_excluded`: such a term may
   appear only in a sentence that says why it is left out. Changed after the first full run (47911501365, 17 of 20

@@ -48,24 +48,22 @@ Chosen option: **tenant id in every repository method**, backed by the database 
 
 1. A trigger (`audit_events_no_update_or_delete`) refuses every `UPDATE` and `DELETE`, for every role, including the
    owner. The JPA entity is `@Immutable` and its repository has no update or delete method.
-2. In production the application connects as a role without `UPDATE`, `DELETE` or `TRUNCATE` on the table, and
-   migrations run as a separate owner role (`spring.flyway.user`, from `AGENTGATE_DB_MIGRATION_USER` in the `prod`
-   profile). The owner runs, after the first migration:
+2. In production the application connects as a restricted role, and migrations run as a separate owner role
+   (`spring.flyway.user`, from `AGENTGATE_DB_MIGRATION_USER` in the `prod` profile). The grants are code, not an
+   operations step: the Flyway callback `db/migration/afterMigrate.sql` runs as the owner after every migration and
+   grants to the group role `agentgate_runtime`, of which the application's login role is a member (both created by
+   the database bootstrap):
+   `SELECT, INSERT, UPDATE` on every table, `USAGE, SELECT` on sequences, **no** `UPDATE`, `DELETE` or `TRUNCATE` on
+   `audit_events` and `agent_audit`, `DELETE` only on `idempotency_keys` (abandoned and expired keys), and nothing on
+   `flyway_schema_history`. Demo resets run as the owner through `SECURITY DEFINER` functions (V5). Where the group
+   does not exist (local Docker Compose, Testcontainers), one role owns everything and the callback does nothing; the
+   triggers still apply. (A role setting naming the app role was tried first: RDS's master user, not a superuser, may
+   not set custom parameters on a role.)
 
-   ```sql
-   -- agentgate_owner owns the schema and runs Flyway; agentgate_app is what the application logs in as.
-   GRANT USAGE ON SCHEMA public TO agentgate_app;
-   GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO agentgate_app;
-   GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO agentgate_app;
-   REVOKE UPDATE, DELETE, TRUNCATE ON audit_events FROM agentgate_app;
-   GRANT SELECT, INSERT ON audit_events TO agentgate_app;
-   -- No DELETE on any table: the demo reset (B6) runs as the owner under a ShedLock lock.
-   ALTER DEFAULT PRIVILEGES FOR ROLE agentgate_owner IN SCHEMA public
-       GRANT SELECT, INSERT, UPDATE ON TABLES TO agentgate_app;
-   ```
-
-   Not done in local Docker Compose and Testcontainers, where one role owns everything; the trigger still applies there.
-   This grant set is documented, not tested: no test runs with two roles yet.
+   `TwoDatabaseRolesIT` proves it with two real roles: the application starts, seeds, deletes idempotency keys and runs
+   both demo resets as the restricted role, and gets `insufficient_privilege` (42501) for every update, delete or
+   truncate of the audit tables. (An earlier version of this ADR listed the grants as SQL to run by hand. That set had
+   no `DELETE` on `idempotency_keys`, which the application needs; the test would have caught it.)
 
 The trigger does not fire on `TRUNCATE`. Only the owner may truncate (the app role has no grant). Integration tests
 truncate between tests as the owner.
@@ -79,7 +77,8 @@ text is untrusted and may hold personal data.
   leaking.
 * Good: the audit trail cannot be edited by the application, even if the application is compromised.
 * Bad: every new query needs a tenant-scoped method; there is no generic repository to fall back on.
-* Bad: the production grants are an operations step outside the migrations, because role names differ per environment.
+* Good: the production grants live with the migrations and are tested with two roles; the login role's name can
+  differ per environment, only the group's is fixed.
 
 ## Pros and Cons of the Options
 

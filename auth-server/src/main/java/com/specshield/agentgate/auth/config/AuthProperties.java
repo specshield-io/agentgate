@@ -60,7 +60,7 @@ public record AuthProperties(
         return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() < 0 ? "" : ":" + uri.getPort());
     }
 
-    /** @param mcp the MCP endpoint, e.g. https://agentgate.labs.specshield.example/mcp; @param api the REST API */
+    /** @param mcp the MCP endpoint, e.g. https://agentgate.labs.specshieldlab.com/mcp; @param api the REST API */
     public record Resources(String mcp, String api) {
         public Resources {
             Objects.requireNonNull(mcp, "agentgate.auth.resources.mcp");
