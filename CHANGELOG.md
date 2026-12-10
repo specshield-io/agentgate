@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security (automated adversarial session, docs/redteam/2026-12-09-automated-session.md)
+
+- Dynamic Client Registration applies the same redirect URI rule as Client ID Metadata Documents (https, http only to
+  a loopback host, or a private-use scheme); it accepted plain http to any host (AG-S09).
+- Every request body is capped at 64 KB (413 problem+json); only idempotent REST POSTs had a cap, so a valid token
+  could make the app parse arbitrarily large JSON (AG-S10).
+
 ### Added
 
 - Production deployment (docs/deploy.md): a `Deploy` workflow that builds both images and deploys the authorization
@@ -22,6 +29,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- CI and image builds fetch Maven and dependencies through Google's mirror of Maven Central (#22): Central
+  answered HTTP 429 to a fresh-clone build, and the Deploy workflow builds the same image.
 - CodeQL findings: the evals' reset command runs `/bin/bash` by absolute path; a test helper rejects an odd number of
   arguments; the playground's continuation loop states its real bound; a defensive null check and two number
   parses that could not fail now say so; unused pattern variables use `_`.

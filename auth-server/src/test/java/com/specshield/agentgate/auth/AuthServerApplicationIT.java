@@ -308,6 +308,34 @@ class AuthServerApplicationIT {
     }
 
     @Test
+    @DisplayName("AG-S09 dynamic registration refuses redirect URIs that are not https, loopback http or a private-use"
+            + " scheme")
+    void dynamicRegistrationRedirectPolicy() throws Exception {
+        for (String refused : java.util.List.of(
+                "http://evil.example/cb", "http://192.168.1.10/cb", "javascript:alert(1)", "https://ok.example/cb#x")) {
+            HttpResponse<String> response = browser.postJson("/oauth2/register", """
+                    {"client_name":"Redirect policy","redirect_uris":["%s"],"token_endpoint_auth_method":"none"}
+                    """.formatted(refused));
+            assertThat(response.statusCode()).as(refused).isEqualTo(400);
+            assertThat(JsonPath.from(response.body()).getString("error"))
+                    .as(refused)
+                    .isEqualTo("invalid_redirect_uri");
+        }
+        for (String accepted : java.util.List.of(
+                "https://client.example/cb",
+                "http://127.0.0.1:6274/cb",
+                "http://localhost:3000/cb",
+                "cursor://anysphere.cursor-mcp/oauth/callback")) {
+            HttpResponse<String> response = browser.postJson("/oauth2/register", """
+                    {"client_name":"Redirect policy","redirect_uris":["%s"],"token_endpoint_auth_method":"none"}
+                    """.formatted(accepted));
+            assertThat(response.statusCode())
+                    .as(accepted + ": " + response.body())
+                    .isEqualTo(201);
+        }
+    }
+
+    @Test
     @DisplayName("AG-S08 dynamic registration: an MCP client registers, the user consents, the token is for /mcp")
     void dynamicClientRegistrationFlow() throws Exception {
         HttpResponse<String> registered = browser.postJson("/oauth2/register", """

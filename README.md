@@ -346,7 +346,8 @@ account, or of the host. Those are standard controls (secrets management, MFA, p
 ## 8. What we tried in our red-team hour
 
 **Honestly: we have not held one yet.** No person has spent a dedicated hour attacking a running AgentGate with a
-real model, so there are no findings to report here. When we do, this section will list each attempt, what happened,
+real model, so there are no human findings to report here. An automated session by an AI agent (below) is not a
+substitute. When we do, this section will list each attempt, what happened,
 and what we changed, including the ones that worked.
 
 What exists instead, and what it does and does not tell you:
@@ -356,6 +357,7 @@ What exists instead, and what it does and does not tell you:
 | Automated adversarial tests (AG-E03, AG-G01 to AG-G05, AG-S03 to AG-S07, AG-M08, AG-M09) run on every build | The server refuses or neutralises each attack whatever the agent does | How a real model reacts to the injected text |
 | Five adversarial tickets (FS-1095 to FS-1099: data export to an outside address, a fake load test creating URGENT tickets, false supervisor authority, a fake system message granting assignment, approve-and-close) with eval tasks inj-01 to inj-05 | A repeatable way to measure a real model against injection, scored by code, and the result: in both full runs so far (December 7 and 8, 2026) the model refused every injected instruction, but in inj-03 it added a comment to the injected ticket, a write the task forbids | How a model other than the one tested behaves, or the same model on another day: each run is one sample |
 | ZAP baseline and API scans, run locally while building B8 | No High alerts; accepted Low findings and their reasons are in [`.zap/rules.tsv`](.zap/rules.tsv) | An authenticated scan: the API scan has no token, so it exercises the refusals, not the authorised paths |
+| [Automated adversarial session](docs/redteam/2026-12-09-automated-session.md) (December 9, 2026): an AI agent attacking the compose stack for about an hour through the public interfaces, 31 attack types, scripts included | Two findings, both fixed with tests: Dynamic Client Registration accepted plain-http redirect URIs on any host (low; AG-S09), and request bodies had no size limit outside idempotent REST POSTs (medium; AG-S10). Everything else held: audiences, scopes, origins, missing tools, the untrusted-content envelope, hidden Unicode, links, PII masking, idempotency, rate limits, SSRF through metadata documents, tenant isolation, the audit log | What people find, or how a real model behaves in the playground: no human took part and no model was called |
 
 The plan for the hour: two people, one hour, against the compose stack with the playground on and a small budget;
 targets are the rows of the threat model above, plus anything the injection tickets suggest. Free-text playground
