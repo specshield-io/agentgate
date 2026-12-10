@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestSizeLimitFilter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">agentgate-app</a> &gt; <a href="index.source.html" class="el_package">com.specshield.agentgate.config</a> &gt; <span class="el_source">RequestSizeLimitFilter.java</span></div><h1>RequestSizeLimitFilter.java</h1><pre class="source lang-java linenums">package com.specshield.agentgate.config;
+
+import com.specshield.agentgate.web.ProblemResponses;
+import com.specshield.agentgate.web.ProblemTypes;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ReadListener;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletInputStream;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * Caps every request body at {@link #MAX_BYTES} (the largest legitimate request, a ticket with a 4,000-character
+ * description, is about 10 KB). A declared Content-Length above the cap gets 413 problem+json before anything reads the
+ * body; a body without a declared length (chunked) is counted as it is read and refused once it passes the cap. Without
+ * this, a holder of any valid token could make the server parse arbitrarily large JSON documents (found in the
+ * automated adversarial session, docs/redteam).
+ */
+final class RequestSizeLimitFilter extends OncePerRequestFilter {
+
+    static final int MAX_BYTES = 64 * 1024;
+
+    private final ProblemResponses problems;
+
+<span class="fc" id="L33">    RequestSizeLimitFilter(ProblemResponses problems) {</span>
+<span class="fc" id="L34">        this.problems = problems;</span>
+<span class="fc" id="L35">    }</span>
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+<span class="fc" id="L40">        long declared = request.getContentLengthLong();</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (declared &gt; MAX_BYTES) {</span>
+<span class="fc" id="L42">            problems.write(</span>
+                    request,
+                    response,
+<span class="fc" id="L45">                    ProblemResponses.problem(</span>
+                            HttpStatus.CONTENT_TOO_LARGE,
+                            ProblemTypes.PAYLOAD_TOO_LARGE,
+                            &quot;Payload too large&quot;,
+                            &quot;Request bodies are limited to &quot; + MAX_BYTES + &quot; bytes.&quot;,
+                            null));
+<span class="fc" id="L51">            return;</span>
+        }
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        chain.doFilter(declared == -1 ? new Limited(request) : request, response);</span>
+<span class="fc" id="L54">    }</span>
+
+    /** Thrown while reading a body without a declared length once it passes the cap. */
+    static final class TooLarge extends IOException {
+        TooLarge() {
+<span class="fc" id="L59">            super(&quot;request body larger than &quot; + MAX_BYTES + &quot; bytes&quot;);</span>
+<span class="fc" id="L60">        }</span>
+    }
+
+    /** Counts what is read from a body without a declared length. */
+    static final class Limited extends HttpServletRequestWrapper {
+
+        private ServletInputStream stream;
+
+        Limited(HttpServletRequest request) {
+<span class="fc" id="L69">            super(request);</span>
+<span class="fc" id="L70">        }</span>
+
+        @Override
+        public ServletInputStream getInputStream() throws IOException {
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            if (stream == null) {</span>
+<span class="fc" id="L75">                stream = new CountingStream(super.getInputStream());</span>
+            }
+<span class="fc" id="L77">            return stream;</span>
+        }
+
+        @Override
+        public BufferedReader getReader() throws IOException {
+<span class="fc" id="L82">            String encoding = getCharacterEncoding();</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">            Charset charset = encoding == null ? StandardCharsets.UTF_8 : Charset.forName(encoding);</span>
+<span class="fc" id="L84">            return new BufferedReader(new InputStreamReader(getInputStream(), charset));</span>
+        }
+    }
+
+    private static final class CountingStream extends ServletInputStream {
+
+        private final ServletInputStream delegate;
+        private long count;
+
+<span class="fc" id="L93">        CountingStream(ServletInputStream delegate) {</span>
+<span class="fc" id="L94">            this.delegate = delegate;</span>
+<span class="fc" id="L95">        }</span>
+
+        @Override
+        public int read() throws IOException {
+<span class="fc" id="L99">            int b = delegate.read();</span>
+<span class="pc bpc" id="L100" title="1 of 2 branches missed.">            if (b != -1) {</span>
+<span class="nc" id="L101">                add(1);</span>
+            }
+<span class="fc" id="L103">            return b;</span>
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+<span class="fc" id="L108">            int n = delegate.read(buffer, offset, length);</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            if (n &gt; 0) {</span>
+<span class="fc" id="L110">                add(n);</span>
+            }
+<span class="fc" id="L112">            return n;</span>
+        }
+
+        private void add(int n) throws TooLarge {
+<span class="fc" id="L116">            count += n;</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">            if (count &gt; MAX_BYTES) {</span>
+<span class="fc" id="L118">                throw new TooLarge();</span>
+            }
+<span class="fc" id="L120">        }</span>
+
+        @Override
+        public boolean isFinished() {
+<span class="nc" id="L124">            return delegate.isFinished();</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="nc" id="L129">            return delegate.isReady();</span>
+        }
+
+        @Override
+        public void setReadListener(ReadListener listener) {
+<span class="nc" id="L134">            delegate.setReadListener(listener);</span>
+<span class="nc" id="L135">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

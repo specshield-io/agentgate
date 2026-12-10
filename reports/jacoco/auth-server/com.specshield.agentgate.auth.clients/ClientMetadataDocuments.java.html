@@ -195,7 +195,7 @@ public class ClientMetadataDocuments {
     }
 
     static boolean isLoopback(String host) {
-<span class="pc bpc" id="L198" title="2 of 6 branches missed.">        return &quot;localhost&quot;.equals(host) || &quot;127.0.0.1&quot;.equals(host) || &quot;[::1]&quot;.equals(host);</span>
+<span class="pc bpc" id="L198" title="1 of 6 branches missed.">        return &quot;localhost&quot;.equals(host) || &quot;127.0.0.1&quot;.equals(host) || &quot;[::1]&quot;.equals(host);</span>
     }
 
     private static boolean listAbsentOrContains(JsonNode doc, String field, String value) {

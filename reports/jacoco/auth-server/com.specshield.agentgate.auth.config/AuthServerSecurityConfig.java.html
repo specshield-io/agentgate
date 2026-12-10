@@ -9,6 +9,7 @@ import com.specshield.agentgate.auth.clients.ClientMetadataDocuments;
 import com.specshield.agentgate.auth.clients.ClientPolicy;
 import com.specshield.agentgate.auth.clients.HttpsMetadataFetcher;
 import com.specshield.agentgate.auth.clients.MetadataFetcher;
+import com.specshield.agentgate.auth.clients.RegistrationRedirectUris;
 import com.specshield.agentgate.auth.clients.Scopes;
 import com.specshield.agentgate.auth.tokens.AccessTokenCustomizer;
 import com.specshield.agentgate.auth.tokens.AuthorizationRequestValidator;
@@ -76,7 +77,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AuthProperties.class)
 @EnableScheduling
-<span class="fc" id="L79">public class AuthServerSecurityConfig {</span>
+<span class="fc" id="L80">public class AuthServerSecurityConfig {</span>
 
     /** Pages: own origin only; nothing may frame them. No form-action: the consent form redirects to the client. */
     static final String CONTENT_SECURITY_POLICY =
@@ -87,65 +88,66 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
     @Order(1)
     SecurityFilterChain authorizationServerSecurityFilterChain(
             HttpSecurity http, AuthProperties properties, RegisteredClientRepository clients) throws Exception {
-<span class="fc" id="L90">        OAuth2AuthorizationServerConfigurer authorizationServer = new OAuth2AuthorizationServerConfigurer();</span>
-<span class="fc" id="L91">        http.securityMatcher(authorizationServer.getEndpointsMatcher())</span>
-<span class="fc" id="L92">                .with(authorizationServer, server -&gt; {</span>
-<span class="fc" id="L93">                    server.oidc(Customizer.withDefaults())</span>
-<span class="fc" id="L94">                            .authorizationEndpoint(endpoint -&gt; endpoint.consentPage(&quot;/oauth2/consent&quot;)</span>
-<span class="fc" id="L95">                                    .authenticationProviders(providers -&gt; providers.forEach(provider -&gt; {</span>
-<span class="fc bfc" id="L96" title="All 2 branches covered.">                                        if (provider</span>
-<span class="fc" id="L97">                                                instanceof OAuth2AuthorizationCodeRequestAuthenticationProvider p) {</span>
-<span class="fc" id="L98">                                            p.setAuthenticationValidator(new AuthorizationRequestValidator());</span>
+<span class="fc" id="L91">        OAuth2AuthorizationServerConfigurer authorizationServer = new OAuth2AuthorizationServerConfigurer();</span>
+<span class="fc" id="L92">        http.securityMatcher(authorizationServer.getEndpointsMatcher())</span>
+<span class="fc" id="L93">                .with(authorizationServer, server -&gt; {</span>
+<span class="fc" id="L94">                    server.oidc(Customizer.withDefaults())</span>
+<span class="fc" id="L95">                            .authorizationEndpoint(endpoint -&gt; endpoint.consentPage(&quot;/oauth2/consent&quot;)</span>
+<span class="fc" id="L96">                                    .authenticationProviders(providers -&gt; providers.forEach(provider -&gt; {</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">                                        if (provider</span>
+<span class="fc" id="L98">                                                instanceof OAuth2AuthorizationCodeRequestAuthenticationProvider p) {</span>
+<span class="fc" id="L99">                                            p.setAuthenticationValidator(new AuthorizationRequestValidator());</span>
                                         }
-<span class="fc" id="L100">                                    })))</span>
-<span class="fc" id="L101">                            .clientAuthentication(auth -&gt; auth.authenticationConverters(converters -&gt;</span>
-<span class="fc" id="L102">                                            converters.addFirst(new PublicClientRefreshAuthentication.Converter()))</span>
-<span class="fc" id="L103">                                    .authenticationProviders(providers -&gt; providers.addFirst(</span>
+<span class="fc" id="L101">                                    })))</span>
+<span class="fc" id="L102">                            .clientAuthentication(auth -&gt; auth.authenticationConverters(converters -&gt;</span>
+<span class="fc" id="L103">                                            converters.addFirst(new PublicClientRefreshAuthentication.Converter()))</span>
+<span class="fc" id="L104">                                    .authenticationProviders(providers -&gt; providers.addFirst(</span>
                                             new PublicClientRefreshAuthentication.Provider(clients))))
-<span class="fc" id="L105">                            .authorizationServerMetadataEndpoint(metadata -&gt;</span>
-<span class="fc" id="L106">                                    metadata.authorizationServerMetadataCustomizer(builder -&gt; builder.claim(</span>
+<span class="fc" id="L106">                            .authorizationServerMetadataEndpoint(metadata -&gt;</span>
+<span class="fc" id="L107">                                    metadata.authorizationServerMetadataCustomizer(builder -&gt; builder.claim(</span>
                                                     &quot;client_id_metadata_document_supported&quot;,
-<span class="fc" id="L108">                                                    properties</span>
-<span class="fc" id="L109">                                                            .clientMetadataDocuments()</span>
-<span class="fc" id="L110">                                                            .enabled())</span>
-<span class="fc" id="L111">                                            .claim(&quot;scopes_supported&quot;, List.copyOf(Scopes.DESCRIPTIONS.keySet()))));</span>
-<span class="pc bpc" id="L112" title="1 of 2 branches missed.">                    if (properties.dynamicClients().enabled()) {</span>
-<span class="fc" id="L113">                        server.clientRegistrationEndpoint(registration -&gt; registration</span>
-<span class="fc" id="L114">                                .openRegistrationAllowed(true)</span>
-<span class="fc" id="L115">                                .authenticationProviders(providers -&gt; providers.forEach(provider -&gt; {</span>
-<span class="pc bpc" id="L116" title="1 of 2 branches missed.">                                    if (provider instanceof OAuth2ClientRegistrationAuthenticationProvider p) {</span>
-<span class="fc" id="L117">                                        OAuth2ClientRegistrationRegisteredClientConverter defaults =</span>
+<span class="fc" id="L109">                                                    properties</span>
+<span class="fc" id="L110">                                                            .clientMetadataDocuments()</span>
+<span class="fc" id="L111">                                                            .enabled())</span>
+<span class="fc" id="L112">                                            .claim(&quot;scopes_supported&quot;, List.copyOf(Scopes.DESCRIPTIONS.keySet()))));</span>
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">                    if (properties.dynamicClients().enabled()) {</span>
+<span class="fc" id="L114">                        server.clientRegistrationEndpoint(registration -&gt; registration</span>
+<span class="fc" id="L115">                                .openRegistrationAllowed(true)</span>
+<span class="fc" id="L116">                                .authenticationProviders(providers -&gt; providers.forEach(provider -&gt; {</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">                                    if (provider instanceof OAuth2ClientRegistrationAuthenticationProvider p) {</span>
+<span class="fc" id="L118">                                        OAuth2ClientRegistrationRegisteredClientConverter defaults =</span>
                                                 new OAuth2ClientRegistrationRegisteredClientConverter();
-<span class="fc" id="L119">                                        ClientPolicy policy = new ClientPolicy(properties);</span>
-<span class="fc" id="L120">                                        p.setRegisteredClientConverter(</span>
-<span class="fc" id="L121">                                                registered -&gt; policy.mcpClient(defaults.convert(registered)));</span>
+<span class="fc" id="L120">                                        ClientPolicy policy = new ClientPolicy(properties);</span>
+<span class="fc" id="L121">                                        p.setRegisteredClientConverter(</span>
+<span class="fc" id="L122">                                                registered -&gt; policy.mcpClient(defaults.convert(registered)));</span>
                                         // Spring's default refuses any scope in open registration; RFC 7591 lets
                                         // the server narrow it instead, and the policy keeps only ticket scopes.
-<span class="fc" id="L124">                                        p.setAuthenticationValidator(</span>
+<span class="fc" id="L125">                                        p.setAuthenticationValidator(</span>
                                                 OAuth2ClientRegistrationAuthenticationValidator
                                                         .DEFAULT_REDIRECT_URI_VALIDATOR
-<span class="fc" id="L127">                                                        .andThen(</span>
+<span class="fc" id="L128">                                                        .andThen(new RegistrationRedirectUris())</span>
+<span class="fc" id="L129">                                                        .andThen(</span>
                                                                 OAuth2ClientRegistrationAuthenticationValidator
                                                                         .DEFAULT_JWK_SET_URI_VALIDATOR));
                                     }
-<span class="fc" id="L131">                                })));</span>
+<span class="fc" id="L133">                                })));</span>
                     }
-<span class="fc" id="L133">                })</span>
-<span class="fc" id="L134">                .authorizeHttpRequests(auth -&gt; {</span>
-<span class="pc bpc" id="L135" title="1 of 2 branches missed.">                    if (properties.dynamicClients().enabled()) {</span>
+<span class="fc" id="L135">                })</span>
+<span class="fc" id="L136">                .authorizeHttpRequests(auth -&gt; {</span>
+<span class="pc bpc" id="L137" title="1 of 2 branches missed.">                    if (properties.dynamicClients().enabled()) {</span>
                         // Open registration (RFC 7591) needs no initial access token; the client policy still applies.
-<span class="fc" id="L137">                        auth.requestMatchers(HttpMethod.POST, &quot;/oauth2/register&quot;)</span>
-<span class="fc" id="L138">                                .permitAll();</span>
+<span class="fc" id="L139">                        auth.requestMatchers(HttpMethod.POST, &quot;/oauth2/register&quot;)</span>
+<span class="fc" id="L140">                                .permitAll();</span>
                     }
-<span class="fc" id="L140">                    auth.anyRequest().authenticated();</span>
-<span class="fc" id="L141">                })</span>
+<span class="fc" id="L142">                    auth.anyRequest().authenticated();</span>
+<span class="fc" id="L143">                })</span>
                 // One explicit entry point. With per-matcher mappings only, Spring Security fell back to the login
                 // redirect for API clients too (observed: POST /oauth2/token without credentials answered 302).
-<span class="fc" id="L144">                .exceptionHandling(ex -&gt; ex.authenticationEntryPoint(loginForBrowsersElse401()))</span>
-<span class="fc" id="L145">                .cors(cors -&gt; cors.configurationSource(portalCors(properties)))</span>
-<span class="fc" id="L146">                .headers(</span>
-<span class="fc" id="L147">                        headers -&gt; headers.contentSecurityPolicy(csp -&gt; csp.policyDirectives(CONTENT_SECURITY_POLICY)));</span>
-<span class="fc" id="L148">        return http.build();</span>
+<span class="fc" id="L146">                .exceptionHandling(ex -&gt; ex.authenticationEntryPoint(loginForBrowsersElse401()))</span>
+<span class="fc" id="L147">                .cors(cors -&gt; cors.configurationSource(portalCors(properties)))</span>
+<span class="fc" id="L148">                .headers(</span>
+<span class="fc" id="L149">                        headers -&gt; headers.contentSecurityPolicy(csp -&gt; csp.policyDirectives(CONTENT_SECURITY_POLICY)));</span>
+<span class="fc" id="L150">        return http.build();</span>
     }
 
     /**
@@ -153,131 +155,131 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
      * endpoints with fetch. Only the portal's own origins; no cookies (credentials) are sent cross-origin.
      */
     static CorsConfigurationSource portalCors(AuthProperties properties) {
-<span class="fc" id="L156">        CorsConfiguration portal = new CorsConfiguration();</span>
-<span class="fc" id="L157">        portal.setAllowedOrigins(properties.portalOrigins());</span>
-<span class="fc" id="L158">        portal.setAllowedMethods(List.of(&quot;GET&quot;, &quot;POST&quot;));</span>
-<span class="fc" id="L159">        portal.setAllowedHeaders(List.of(&quot;Content-Type&quot;, &quot;Accept&quot;));</span>
-<span class="fc" id="L160">        portal.setMaxAge(Duration.ofMinutes(10));</span>
-<span class="fc" id="L161">        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();</span>
-<span class="fc bfc" id="L162" title="All 2 branches covered.">        for (String path : List.of(</span>
+<span class="fc" id="L158">        CorsConfiguration portal = new CorsConfiguration();</span>
+<span class="fc" id="L159">        portal.setAllowedOrigins(properties.portalOrigins());</span>
+<span class="fc" id="L160">        portal.setAllowedMethods(List.of(&quot;GET&quot;, &quot;POST&quot;));</span>
+<span class="fc" id="L161">        portal.setAllowedHeaders(List.of(&quot;Content-Type&quot;, &quot;Accept&quot;));</span>
+<span class="fc" id="L162">        portal.setMaxAge(Duration.ofMinutes(10));</span>
+<span class="fc" id="L163">        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        for (String path : List.of(</span>
                 &quot;/oauth2/token&quot;,
                 &quot;/oauth2/revoke&quot;,
                 &quot;/oauth2/jwks&quot;,
                 &quot;/.well-known/oauth-authorization-server&quot;,
                 &quot;/.well-known/openid-configuration&quot;)) {
-<span class="fc" id="L168">            source.registerCorsConfiguration(path, portal);</span>
-<span class="fc" id="L169">        }</span>
-<span class="fc" id="L170">        return source;</span>
+<span class="fc" id="L170">            source.registerCorsConfiguration(path, portal);</span>
+<span class="fc" id="L171">        }</span>
+<span class="fc" id="L172">        return source;</span>
     }
 
     @Bean
     @Order(2)
     SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http, AuthProperties properties) throws Exception {
         // CORS here too: a browser's preflight (OPTIONS) is not a protocol endpoint request, so it lands in this chain.
-<span class="fc" id="L177">        http.cors(cors -&gt; cors.configurationSource(portalCors(properties)))</span>
-<span class="fc" id="L178">                .authorizeHttpRequests(auth -&gt; auth.requestMatchers(</span>
+<span class="fc" id="L179">        http.cors(cors -&gt; cors.configurationSource(portalCors(properties)))</span>
+<span class="fc" id="L180">                .authorizeHttpRequests(auth -&gt; auth.requestMatchers(</span>
                                 &quot;/actuator/health&quot;, &quot;/actuator/health/**&quot;, &quot;/actuator/info&quot;, &quot;/error&quot;, &quot;/login&quot;)
-<span class="fc" id="L180">                        .permitAll()</span>
-<span class="fc" id="L181">                        .anyRequest()</span>
-<span class="fc" id="L182">                        .authenticated())</span>
-<span class="fc" id="L183">                .formLogin(form -&gt; form.loginPage(&quot;/login&quot;).permitAll())</span>
-<span class="fc" id="L184">                .headers(</span>
-<span class="fc" id="L185">                        headers -&gt; headers.contentSecurityPolicy(csp -&gt; csp.policyDirectives(CONTENT_SECURITY_POLICY)));</span>
-<span class="fc" id="L186">        return http.build();</span>
+<span class="fc" id="L182">                        .permitAll()</span>
+<span class="fc" id="L183">                        .anyRequest()</span>
+<span class="fc" id="L184">                        .authenticated())</span>
+<span class="fc" id="L185">                .formLogin(form -&gt; form.loginPage(&quot;/login&quot;).permitAll())</span>
+<span class="fc" id="L186">                .headers(</span>
+<span class="fc" id="L187">                        headers -&gt; headers.contentSecurityPolicy(csp -&gt; csp.policyDirectives(CONTENT_SECURITY_POLICY)));</span>
+<span class="fc" id="L188">        return http.build();</span>
     }
 
     @Bean
     @ConditionalOnMissingBean
     Clock clock() {
-<span class="fc" id="L192">        return Clock.systemUTC();</span>
+<span class="fc" id="L194">        return Clock.systemUTC();</span>
     }
 
     @Bean
     RotatingJwks rotatingJwks(Clock clock, AuthProperties properties) {
-<span class="fc" id="L197">        return new RotatingJwks(clock, properties.keys().retention());</span>
+<span class="fc" id="L199">        return new RotatingJwks(clock, properties.keys().retention());</span>
     }
 
     @Bean
     JwtDecoder jwtDecoder(RotatingJwks keys) {
-<span class="fc" id="L202">        DefaultJWTProcessor&lt;SecurityContext&gt; processor = new DefaultJWTProcessor&lt;&gt;();</span>
-<span class="fc" id="L203">        processor.setJWSKeySelector(new JWSVerificationKeySelector&lt;&gt;(JWSAlgorithm.RS256, keys));</span>
-<span class="pc" id="L204">        processor.setJWTClaimsSetVerifier((claims, context) -&gt; {});</span>
-<span class="fc" id="L205">        return new NimbusJwtDecoder(processor);</span>
+<span class="fc" id="L204">        DefaultJWTProcessor&lt;SecurityContext&gt; processor = new DefaultJWTProcessor&lt;&gt;();</span>
+<span class="fc" id="L205">        processor.setJWSKeySelector(new JWSVerificationKeySelector&lt;&gt;(JWSAlgorithm.RS256, keys));</span>
+<span class="pc" id="L206">        processor.setJWTClaimsSetVerifier((claims, context) -&gt; {});</span>
+<span class="fc" id="L207">        return new NimbusJwtDecoder(processor);</span>
     }
 
     @Bean
     OAuth2TokenGenerator&lt;?&gt; tokenGenerator(RotatingJwks keys, Clock clock) {
-<span class="fc" id="L210">        JwtGenerator jwt = new JwtGenerator(new NimbusJwtEncoder(keys));</span>
-<span class="fc" id="L211">        jwt.setJwtCustomizer(new AccessTokenCustomizer(keys));</span>
-<span class="fc" id="L212">        return new DelegatingOAuth2TokenGenerator(jwt, new RotatingRefreshTokenGenerator(clock));</span>
+<span class="fc" id="L212">        JwtGenerator jwt = new JwtGenerator(new NimbusJwtEncoder(keys));</span>
+<span class="fc" id="L213">        jwt.setJwtCustomizer(new AccessTokenCustomizer(keys));</span>
+<span class="fc" id="L214">        return new DelegatingOAuth2TokenGenerator(jwt, new RotatingRefreshTokenGenerator(clock));</span>
     }
 
     @Bean
     @ConditionalOnMissingBean
     MetadataFetcher metadataFetcher(AuthProperties properties) {
-<span class="fc" id="L218">        return new HttpsMetadataFetcher(properties.clientMetadataDocuments());</span>
+<span class="fc" id="L220">        return new HttpsMetadataFetcher(properties.clientMetadataDocuments());</span>
     }
 
     @Bean
     RegisteredClientRepository registeredClientRepository(
             ClientPolicy policy, AuthProperties properties, MetadataFetcher fetcher, Clock clock) {
-<span class="pc bpc" id="L224" title="1 of 2 branches missed.">        ClientMetadataDocuments documents = properties.clientMetadataDocuments().enabled()</span>
-<span class="fc" id="L225">                ? new ClientMetadataDocuments(fetcher, policy, properties.clientMetadataDocuments(), clock)</span>
-<span class="pc" id="L226">                : null;</span>
-<span class="fc" id="L227">        return new AgentGateClientRepository(</span>
-<span class="fc" id="L228">                policy, properties.playgroundClientSecret(), properties.dynamicClients(), documents);</span>
+<span class="pc bpc" id="L226" title="1 of 2 branches missed.">        ClientMetadataDocuments documents = properties.clientMetadataDocuments().enabled()</span>
+<span class="fc" id="L227">                ? new ClientMetadataDocuments(fetcher, policy, properties.clientMetadataDocuments(), clock)</span>
+<span class="pc" id="L228">                : null;</span>
+<span class="fc" id="L229">        return new AgentGateClientRepository(</span>
+<span class="fc" id="L230">                policy, properties.playgroundClientSecret(), properties.dynamicClients(), documents);</span>
     }
 
     @Bean
     OAuth2AuthorizationService authorizationService() {
-<span class="fc" id="L233">        return new InMemoryOAuth2AuthorizationService();</span>
+<span class="fc" id="L235">        return new InMemoryOAuth2AuthorizationService();</span>
     }
 
     @Bean
     OAuth2AuthorizationConsentService authorizationConsentService() {
-<span class="fc" id="L238">        return new InMemoryOAuth2AuthorizationConsentService();</span>
+<span class="fc" id="L240">        return new InMemoryOAuth2AuthorizationConsentService();</span>
     }
 
     @Bean
     KeyRotation keyRotation(RotatingJwks keys) {
-<span class="fc" id="L243">        return new KeyRotation(keys);</span>
+<span class="fc" id="L245">        return new KeyRotation(keys);</span>
     }
 
     /** Rotates the signing key on the configured schedule (default daily) and prunes retired keys. */
     public static class KeyRotation {
         private final RotatingJwks keys;
 
-<span class="fc" id="L250">        KeyRotation(RotatingJwks keys) {</span>
-<span class="fc" id="L251">            this.keys = keys;</span>
-<span class="fc" id="L252">        }</span>
+<span class="fc" id="L252">        KeyRotation(RotatingJwks keys) {</span>
+<span class="fc" id="L253">            this.keys = keys;</span>
+<span class="fc" id="L254">        }</span>
 
         @Scheduled(
                 fixedDelayString = &quot;${agentgate.auth.keys.rotation:PT24H}&quot;,
                 initialDelayString = &quot;${agentgate.auth.keys.rotation:PT24H}&quot;)
         public void rotate() {
-<span class="nc" id="L258">            keys.rotate();</span>
-<span class="nc" id="L259">        }</span>
+<span class="nc" id="L260">            keys.rotate();</span>
+<span class="nc" id="L261">        }</span>
 
         @Scheduled(fixedDelayString = &quot;PT5M&quot;, initialDelayString = &quot;PT5M&quot;)
         public void prune() {
-<span class="nc" id="L263">            keys.prune();</span>
-<span class="nc" id="L264">        }</span>
+<span class="nc" id="L265">            keys.prune();</span>
+<span class="nc" id="L266">        }</span>
     }
 
     /** Browsers (authorization code flow) go to the login page; API clients get a plain 401. */
     static AuthenticationEntryPoint loginForBrowsersElse401() {
-<span class="fc" id="L269">        MediaTypeRequestMatcher browsers = browsers();</span>
-<span class="fc" id="L270">        AuthenticationEntryPoint login = new LoginUrlAuthenticationEntryPoint(&quot;/login&quot;);</span>
-<span class="fc" id="L271">        AuthenticationEntryPoint unauthorized = new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED);</span>
-<span class="fc" id="L272">        return (request, response, e) -&gt;</span>
-<span class="fc bfc" id="L273" title="All 2 branches covered.">                (browsers.matches(request) ? login : unauthorized).commence(request, response, e);</span>
+<span class="fc" id="L271">        MediaTypeRequestMatcher browsers = browsers();</span>
+<span class="fc" id="L272">        AuthenticationEntryPoint login = new LoginUrlAuthenticationEntryPoint(&quot;/login&quot;);</span>
+<span class="fc" id="L273">        AuthenticationEntryPoint unauthorized = new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED);</span>
+<span class="fc" id="L274">        return (request, response, e) -&gt;</span>
+<span class="fc bfc" id="L275" title="All 2 branches covered.">                (browsers.matches(request) ? login : unauthorized).commence(request, response, e);</span>
     }
 
     /** Requests that explicitly accept HTML. {@code Accept: *}{@code /*} (curl, SDKs) does not count as a browser. */
     static MediaTypeRequestMatcher browsers() {
-<span class="fc" id="L278">        MediaTypeRequestMatcher matcher = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);</span>
-<span class="fc" id="L279">        matcher.setIgnoredMediaTypes(Set.of(MediaType.ALL));</span>
-<span class="fc" id="L280">        return matcher;</span>
+<span class="fc" id="L280">        MediaTypeRequestMatcher matcher = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);</span>
+<span class="fc" id="L281">        matcher.setIgnoredMediaTypes(Set.of(MediaType.ALL));</span>
+<span class="fc" id="L282">        return matcher;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

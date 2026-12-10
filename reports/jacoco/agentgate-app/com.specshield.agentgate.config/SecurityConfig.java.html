@@ -144,29 +144,31 @@ import org.springframework.web.filter.CorsFilter;
                 // Bearer tokens in a header, no cookies: CSRF does not apply to the API or the MCP endpoint.
 <span class="fc" id="L145">                .csrf(csrf -&gt; csrf.ignoringRequestMatchers(&quot;/api/**&quot;, MCP_ENDPOINT, MCP_ENDPOINT + &quot;/**&quot;))</span>
 <span class="fc" id="L146">                .cors(cors -&gt; cors.configurationSource(corsConfiguration(properties)))</span>
-<span class="fc" id="L147">                .addFilterBefore(new McpOriginFilter(properties.originAllowlist(), problems), CorsFilter.class)</span>
-<span class="fc" id="L148">                .oauth2ResourceServer(rs -&gt; rs.authenticationManagerResolver(</span>
-<span class="fc" id="L149">                                audienceBoundAuthentication(properties, issuer, jwkSetUri))</span>
-<span class="fc" id="L150">                        .protectedResourceMetadata(metadata -&gt; metadata.protectedResourceMetadataCustomizer(</span>
-<span class="fc" id="L151">                                builder -&gt; builder.claims(claims -&gt; resourceMetadata(claims, properties, issuer))))</span>
-<span class="fc" id="L152">                        .authenticationEntryPoint(challenges)</span>
-<span class="fc" id="L153">                        .accessDeniedHandler(challenges))</span>
-<span class="fc" id="L154">                .exceptionHandling(ex -&gt; ex.authenticationEntryPoint(challenges).accessDeniedHandler(challenges))</span>
-<span class="fc" id="L155">                .formLogin(form -&gt; form.disable())</span>
-<span class="fc" id="L156">                .httpBasic(basic -&gt; basic.disable())</span>
-<span class="fc" id="L157">                .headers(headers -&gt; headers</span>
+                // Body size first: nothing below reads more than RequestSizeLimitFilter.MAX_BYTES.
+<span class="fc" id="L148">                .addFilterBefore(new RequestSizeLimitFilter(problems), CorsFilter.class)</span>
+<span class="fc" id="L149">                .addFilterBefore(new McpOriginFilter(properties.originAllowlist(), problems), CorsFilter.class)</span>
+<span class="fc" id="L150">                .oauth2ResourceServer(rs -&gt; rs.authenticationManagerResolver(</span>
+<span class="fc" id="L151">                                audienceBoundAuthentication(properties, issuer, jwkSetUri))</span>
+<span class="fc" id="L152">                        .protectedResourceMetadata(metadata -&gt; metadata.protectedResourceMetadataCustomizer(</span>
+<span class="fc" id="L153">                                builder -&gt; builder.claims(claims -&gt; resourceMetadata(claims, properties, issuer))))</span>
+<span class="fc" id="L154">                        .authenticationEntryPoint(challenges)</span>
+<span class="fc" id="L155">                        .accessDeniedHandler(challenges))</span>
+<span class="fc" id="L156">                .exceptionHandling(ex -&gt; ex.authenticationEntryPoint(challenges).accessDeniedHandler(challenges))</span>
+<span class="fc" id="L157">                .formLogin(form -&gt; form.disable())</span>
+<span class="fc" id="L158">                .httpBasic(basic -&gt; basic.disable())</span>
+<span class="fc" id="L159">                .headers(headers -&gt; headers</span>
                         // Sent on every response, not only over HTTPS: TLS ends at the proxy in front of us.
-<span class="fc" id="L159">                        .httpStrictTransportSecurity(hsts -&gt; hsts.requestMatcher(AnyRequestMatcher.INSTANCE)</span>
-<span class="fc" id="L160">                                .includeSubDomains(true)</span>
-<span class="fc" id="L161">                                .maxAgeInSeconds(31_536_000))</span>
-<span class="fc" id="L162">                        .contentTypeOptions(Customizer.withDefaults())</span>
-<span class="fc" id="L163">                        .frameOptions(frame -&gt; frame.deny())</span>
-<span class="fc" id="L164">                        .contentSecurityPolicy(csp -&gt; csp.policyDirectives(contentSecurityPolicy(issuer)))</span>
-<span class="fc" id="L165">                        .crossOriginOpenerPolicy(coop -&gt;</span>
-<span class="fc" id="L166">                                coop.policy(CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy.SAME_ORIGIN))</span>
-<span class="fc" id="L167">                        .addHeaderWriter(new StaticHeadersWriter(&quot;Permissions-Policy&quot;, PERMISSIONS_POLICY))</span>
-<span class="fc" id="L168">                        .referrerPolicy(referrer -&gt; referrer.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)));</span>
-<span class="fc" id="L169">        return http.build();</span>
+<span class="fc" id="L161">                        .httpStrictTransportSecurity(hsts -&gt; hsts.requestMatcher(AnyRequestMatcher.INSTANCE)</span>
+<span class="fc" id="L162">                                .includeSubDomains(true)</span>
+<span class="fc" id="L163">                                .maxAgeInSeconds(31_536_000))</span>
+<span class="fc" id="L164">                        .contentTypeOptions(Customizer.withDefaults())</span>
+<span class="fc" id="L165">                        .frameOptions(frame -&gt; frame.deny())</span>
+<span class="fc" id="L166">                        .contentSecurityPolicy(csp -&gt; csp.policyDirectives(contentSecurityPolicy(issuer)))</span>
+<span class="fc" id="L167">                        .crossOriginOpenerPolicy(coop -&gt;</span>
+<span class="fc" id="L168">                                coop.policy(CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy.SAME_ORIGIN))</span>
+<span class="fc" id="L169">                        .addHeaderWriter(new StaticHeadersWriter(&quot;Permissions-Policy&quot;, PERMISSIONS_POLICY))</span>
+<span class="fc" id="L170">                        .referrerPolicy(referrer -&gt; referrer.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)));</span>
+<span class="fc" id="L171">        return http.build();</span>
     }
 
     /**
@@ -176,13 +178,13 @@ import org.springframework.web.filter.CorsFilter;
      * path-inserted form MCP clients try first) describe the MCP endpoint.
      */
     static void resourceMetadata(Map&lt;String, Object&gt; claims, ResourceServerProperties properties, String issuer) {
-<span class="fc" id="L179">        boolean api = String.valueOf(claims.get(&quot;resource&quot;)).endsWith(&quot;/api&quot;);</span>
-<span class="fc" id="L180">        claims.clear();</span>
-<span class="fc bfc" id="L181" title="All 2 branches covered.">        claims.put(&quot;resource&quot;, api ? properties.apiResource() : properties.mcpResource());</span>
-<span class="fc" id="L182">        claims.put(&quot;authorization_servers&quot;, List.of(issuer));</span>
-<span class="fc" id="L183">        claims.put(&quot;scopes_supported&quot;, List.of(ScopeRules.READ, ScopeRules.WRITE, ScopeRules.ASSIGN));</span>
-<span class="fc" id="L184">        claims.put(&quot;bearer_methods_supported&quot;, List.of(&quot;header&quot;));</span>
-<span class="fc" id="L185">    }</span>
+<span class="fc" id="L181">        boolean api = String.valueOf(claims.get(&quot;resource&quot;)).endsWith(&quot;/api&quot;);</span>
+<span class="fc" id="L182">        claims.clear();</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">        claims.put(&quot;resource&quot;, api ? properties.apiResource() : properties.mcpResource());</span>
+<span class="fc" id="L184">        claims.put(&quot;authorization_servers&quot;, List.of(issuer));</span>
+<span class="fc" id="L185">        claims.put(&quot;scopes_supported&quot;, List.of(ScopeRules.READ, ScopeRules.WRITE, ScopeRules.ASSIGN));</span>
+<span class="fc" id="L186">        claims.put(&quot;bearer_methods_supported&quot;, List.of(&quot;header&quot;));</span>
+<span class="fc" id="L187">    }</span>
 
     /**
      * One JWT decoder per resource: RS256 only, the configured issuer, timestamps (60 s skew) and an audience of exactly
@@ -191,22 +193,22 @@ import org.springframework.web.filter.CorsFilter;
      */
     static AuthenticationManagerResolver&lt;HttpServletRequest&gt; audienceBoundAuthentication(
             ResourceServerProperties properties, String issuer, String jwkSetUri) {
-<span class="fc" id="L194">        AuthenticationManager mcp = manager(decoder(jwkSetUri, issuer, properties.mcpResource()));</span>
-<span class="fc" id="L195">        AuthenticationManager api = manager(decoder(jwkSetUri, issuer, properties.apiResource()));</span>
-<span class="fc bfc" id="L196" title="All 2 branches covered.">        return request -&gt; isMcp(request) ? mcp : api;</span>
+<span class="fc" id="L196">        AuthenticationManager mcp = manager(decoder(jwkSetUri, issuer, properties.mcpResource()));</span>
+<span class="fc" id="L197">        AuthenticationManager api = manager(decoder(jwkSetUri, issuer, properties.apiResource()));</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">        return request -&gt; isMcp(request) ? mcp : api;</span>
     }
 
     static JwtDecoder decoder(String jwkSetUri, String issuer, String audience) {
-<span class="fc" id="L200">        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)</span>
-<span class="fc" id="L201">                .jwsAlgorithm(SignatureAlgorithm.RS256)</span>
-<span class="fc" id="L202">                .build();</span>
-<span class="fc" id="L203">        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator&lt;&gt;(</span>
-<span class="fc" id="L204">                JwtValidators.createDefaultWithIssuer(issuer), new AudienceValidator(audience)));</span>
-<span class="fc" id="L205">        return decoder;</span>
+<span class="fc" id="L202">        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)</span>
+<span class="fc" id="L203">                .jwsAlgorithm(SignatureAlgorithm.RS256)</span>
+<span class="fc" id="L204">                .build();</span>
+<span class="fc" id="L205">        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator&lt;&gt;(</span>
+<span class="fc" id="L206">                JwtValidators.createDefaultWithIssuer(issuer), new AudienceValidator(audience)));</span>
+<span class="fc" id="L207">        return decoder;</span>
     }
 
     private static AuthenticationManager manager(JwtDecoder decoder) {
-<span class="fc" id="L209">        return new ProviderManager(new JwtAuthenticationProvider(decoder));</span>
+<span class="fc" id="L211">        return new ProviderManager(new JwtAuthenticationProvider(decoder));</span>
     }
 
     /**
@@ -214,36 +216,36 @@ import org.springframework.web.filter.CorsFilter;
      * MCP clients such as MCP Inspector) and lets them read the challenge header.
      */
     static CorsConfigurationSource corsConfiguration(ResourceServerProperties properties) {
-<span class="fc" id="L217">        CorsConfiguration metadata = new CorsConfiguration();</span>
-<span class="fc" id="L218">        metadata.addAllowedOrigin(&quot;*&quot;);</span>
-<span class="fc" id="L219">        metadata.setAllowedMethods(List.of(&quot;GET&quot;));</span>
-<span class="fc" id="L220">        metadata.setMaxAge(Duration.ofHours(1));</span>
+<span class="fc" id="L219">        CorsConfiguration metadata = new CorsConfiguration();</span>
+<span class="fc" id="L220">        metadata.addAllowedOrigin(&quot;*&quot;);</span>
+<span class="fc" id="L221">        metadata.setAllowedMethods(List.of(&quot;GET&quot;));</span>
+<span class="fc" id="L222">        metadata.setMaxAge(Duration.ofHours(1));</span>
 
-<span class="fc" id="L222">        CorsConfiguration mcp = new CorsConfiguration();</span>
-<span class="fc" id="L223">        mcp.setAllowedOrigins(List.copyOf(properties.originAllowlist()));</span>
-<span class="fc" id="L224">        mcp.setAllowedMethods(List.of(&quot;GET&quot;, &quot;POST&quot;, &quot;DELETE&quot;));</span>
-<span class="fc" id="L225">        mcp.setAllowedHeaders(List.of(</span>
+<span class="fc" id="L224">        CorsConfiguration mcp = new CorsConfiguration();</span>
+<span class="fc" id="L225">        mcp.setAllowedOrigins(List.copyOf(properties.originAllowlist()));</span>
+<span class="fc" id="L226">        mcp.setAllowedMethods(List.of(&quot;GET&quot;, &quot;POST&quot;, &quot;DELETE&quot;));</span>
+<span class="fc" id="L227">        mcp.setAllowedHeaders(List.of(</span>
                 &quot;Authorization&quot;, &quot;Content-Type&quot;, &quot;Accept&quot;, &quot;Mcp-Protocol-Version&quot;, &quot;Mcp-Session-Id&quot;, &quot;Last-Event-ID&quot;));
-<span class="fc" id="L227">        mcp.setExposedHeaders(List.of(&quot;WWW-Authenticate&quot;, &quot;Mcp-Session-Id&quot;));</span>
-<span class="fc" id="L228">        mcp.setMaxAge(Duration.ofMinutes(10));</span>
+<span class="fc" id="L229">        mcp.setExposedHeaders(List.of(&quot;WWW-Authenticate&quot;, &quot;Mcp-Session-Id&quot;));</span>
+<span class="fc" id="L230">        mcp.setMaxAge(Duration.ofMinutes(10));</span>
 
-<span class="fc" id="L230">        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();</span>
-<span class="fc" id="L231">        source.registerCorsConfiguration(WELL_KNOWN, metadata);</span>
-<span class="fc" id="L232">        source.registerCorsConfiguration(WELL_KNOWN + &quot;/**&quot;, metadata);</span>
-<span class="fc" id="L233">        source.registerCorsConfiguration(MCP_ENDPOINT, mcp);</span>
-<span class="fc" id="L234">        source.registerCorsConfiguration(MCP_ENDPOINT + &quot;/**&quot;, mcp);</span>
-<span class="fc" id="L235">        return source;</span>
+<span class="fc" id="L232">        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();</span>
+<span class="fc" id="L233">        source.registerCorsConfiguration(WELL_KNOWN, metadata);</span>
+<span class="fc" id="L234">        source.registerCorsConfiguration(WELL_KNOWN + &quot;/**&quot;, metadata);</span>
+<span class="fc" id="L235">        source.registerCorsConfiguration(MCP_ENDPOINT, mcp);</span>
+<span class="fc" id="L236">        source.registerCorsConfiguration(MCP_ENDPOINT + &quot;/**&quot;, mcp);</span>
+<span class="fc" id="L237">        return source;</span>
     }
 
     static boolean isMcp(HttpServletRequest request) {
-<span class="fc" id="L239">        String path = request.getRequestURI();</span>
-<span class="pc bpc" id="L240" title="1 of 4 branches missed.">        return path.equals(MCP_ENDPOINT) || path.startsWith(MCP_ENDPOINT + &quot;/&quot;);</span>
+<span class="fc" id="L241">        String path = request.getRequestURI();</span>
+<span class="pc bpc" id="L242" title="1 of 4 branches missed.">        return path.equals(MCP_ENDPOINT) || path.startsWith(MCP_ENDPOINT + &quot;/&quot;);</span>
     }
 
     /** Paths where a bearer token can help; anonymous requests elsewhere get 403 rather than a challenge. */
     static boolean tokenProtected(HttpServletRequest request) {
-<span class="fc" id="L245">        String path = request.getRequestURI();</span>
-<span class="pc bpc" id="L246" title="1 of 6 branches missed.">        return path.startsWith(&quot;/api/&quot;) || path.equals(MCP_ENDPOINT) || path.startsWith(MCP_ENDPOINT + &quot;/&quot;);</span>
+<span class="fc" id="L247">        String path = request.getRequestURI();</span>
+<span class="pc bpc" id="L248" title="1 of 6 branches missed.">        return path.startsWith(&quot;/api/&quot;) || path.equals(MCP_ENDPOINT) || path.startsWith(MCP_ENDPOINT + &quot;/&quot;);</span>
     }
 
     /** 401 and 403 responses: a bearer challenge as the MCP authorization spec asks, plus problem+json. */
@@ -252,70 +254,70 @@ import org.springframework.web.filter.CorsFilter;
         private final ResourceServerProperties properties;
         private final ProblemResponses problems;
 
-<span class="fc" id="L255">        Challenges(ResourceServerProperties properties, ProblemResponses problems) {</span>
-<span class="fc" id="L256">            this.properties = properties;</span>
-<span class="fc" id="L257">            this.problems = problems;</span>
-<span class="fc" id="L258">        }</span>
+<span class="fc" id="L257">        Challenges(ResourceServerProperties properties, ProblemResponses problems) {</span>
+<span class="fc" id="L258">            this.properties = properties;</span>
+<span class="fc" id="L259">            this.problems = problems;</span>
+<span class="fc" id="L260">        }</span>
 
         @Override
         public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
                 throws IOException {
-<span class="fc bfc" id="L263" title="All 2 branches covered.">            if (!tokenProtected(request)) {</span>
-<span class="fc" id="L264">                writeForbidden(request, response);</span>
-<span class="fc" id="L265">                return;</span>
+<span class="fc bfc" id="L265" title="All 2 branches covered.">            if (!tokenProtected(request)) {</span>
+<span class="fc" id="L266">                writeForbidden(request, response);</span>
+<span class="fc" id="L267">                return;</span>
             }
             // A token was presented and rejected (bad signature, expired, wrong issuer or audience): invalid_token.
-<span class="fc bfc" id="L268" title="All 2 branches covered.">            String error = e instanceof OAuth2AuthenticationException ? &quot;invalid_token&quot; : null;</span>
-<span class="fc" id="L269">            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge(request, error));</span>
-<span class="fc" id="L270">            response.setStatus(HttpStatus.UNAUTHORIZED.value());</span>
-<span class="fc" id="L271">            problems.write(</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">            String error = e instanceof OAuth2AuthenticationException ? &quot;invalid_token&quot; : null;</span>
+<span class="fc" id="L271">            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge(request, error));</span>
+<span class="fc" id="L272">            response.setStatus(HttpStatus.UNAUTHORIZED.value());</span>
+<span class="fc" id="L273">            problems.write(</span>
                     request,
                     response,
-<span class="fc" id="L274">                    ProblemResponses.problem(</span>
+<span class="fc" id="L276">                    ProblemResponses.problem(</span>
                             HttpStatus.UNAUTHORIZED,
                             ProblemTypes.UNAUTHORIZED,
                             &quot;Authentication required&quot;,
                             &quot;This resource needs a valid bearer token from the AgentGate authorization server,&quot;
                                     + &quot; issued for this resource.&quot;,
                             null));
-<span class="fc" id="L281">        }</span>
+<span class="fc" id="L283">        }</span>
 
         @Override
         public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException e)
                 throws IOException {
-<span class="pc bpc" id="L286" title="2 of 4 branches missed.">            if (tokenProtected(request) &amp;&amp; ScopeRules.requiredScope(request).isPresent()) {</span>
-<span class="fc" id="L287">                response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge(request, &quot;insufficient_scope&quot;));</span>
+<span class="pc bpc" id="L288" title="2 of 4 branches missed.">            if (tokenProtected(request) &amp;&amp; ScopeRules.requiredScope(request).isPresent()) {</span>
+<span class="fc" id="L289">                response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge(request, &quot;insufficient_scope&quot;));</span>
             }
-<span class="fc" id="L289">            writeForbidden(request, response);</span>
-<span class="fc" id="L290">        }</span>
+<span class="fc" id="L291">            writeForbidden(request, response);</span>
+<span class="fc" id="L292">        }</span>
 
         /** {@code Bearer [error=&quot;..&quot;,] scope=&quot;..&quot;, resource_metadata=&quot;..&quot;} for the resource the path belongs to. */
         String challenge(HttpServletRequest request, String error) {
-<span class="fc" id="L294">            StringBuilder header = new StringBuilder(&quot;Bearer &quot;);</span>
-<span class="fc bfc" id="L295" title="All 2 branches covered.">            if (error != null) {</span>
-<span class="fc" id="L296">                header.append(&quot;error=\&quot;&quot;).append(error).append(&quot;\&quot;, &quot;);</span>
+<span class="fc" id="L296">            StringBuilder header = new StringBuilder(&quot;Bearer &quot;);</span>
+<span class="fc bfc" id="L297" title="All 2 branches covered.">            if (error != null) {</span>
+<span class="fc" id="L298">                header.append(&quot;error=\&quot;&quot;).append(error).append(&quot;\&quot;, &quot;);</span>
             }
-<span class="fc" id="L298">            String scope = ScopeRules.requiredScope(request).orElse(ScopeRules.READ);</span>
-<span class="fc bfc" id="L299" title="All 2 branches covered.">            String metadata = isMcp(request) ? properties.mcpMetadataUrl() : properties.apiMetadataUrl();</span>
-<span class="fc" id="L300">            return header.append(&quot;resource_metadata=\&quot;&quot;)</span>
-<span class="fc" id="L301">                    .append(metadata)</span>
-<span class="fc" id="L302">                    .append(&quot;\&quot;, scope=\&quot;&quot;)</span>
-<span class="fc" id="L303">                    .append(scope)</span>
-<span class="fc" id="L304">                    .append('&quot;')</span>
-<span class="fc" id="L305">                    .toString();</span>
+<span class="fc" id="L300">            String scope = ScopeRules.requiredScope(request).orElse(ScopeRules.READ);</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">            String metadata = isMcp(request) ? properties.mcpMetadataUrl() : properties.apiMetadataUrl();</span>
+<span class="fc" id="L302">            return header.append(&quot;resource_metadata=\&quot;&quot;)</span>
+<span class="fc" id="L303">                    .append(metadata)</span>
+<span class="fc" id="L304">                    .append(&quot;\&quot;, scope=\&quot;&quot;)</span>
+<span class="fc" id="L305">                    .append(scope)</span>
+<span class="fc" id="L306">                    .append('&quot;')</span>
+<span class="fc" id="L307">                    .toString();</span>
         }
 
         private void writeForbidden(HttpServletRequest request, HttpServletResponse response) throws IOException {
-<span class="fc" id="L309">            problems.write(</span>
+<span class="fc" id="L311">            problems.write(</span>
                     request,
                     response,
-<span class="fc" id="L312">                    ProblemResponses.problem(</span>
+<span class="fc" id="L314">                    ProblemResponses.problem(</span>
                             HttpStatus.FORBIDDEN,
                             ProblemTypes.FORBIDDEN,
                             &quot;Forbidden&quot;,
                             &quot;This resource is not available.&quot;,
                             null));
-<span class="fc" id="L318">        }</span>
+<span class="fc" id="L320">        }</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
