@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Deployed
+
+- The hosted demo is live at https://agentgate.labs.specshieldlab.com (authorization server at
+  https://auth.labs.specshieldlab.com), deployed December 11, 2026 with docs/deploy.md; the playground is off.
+
 ### Security (automated adversarial session, docs/redteam/2026-12-09-automated-session.md)
 
 - Dynamic Client Registration applies the same redirect URI rule as Client ID Metadata Documents (https, http only to
