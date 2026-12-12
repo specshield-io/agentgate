@@ -48,7 +48,7 @@
         <!-- Spring AI 2.0.3 (2026-11-19): latest 2.0.x; brings the MCP Java SDK 2.1.0 and builds on Boot 4.1.3. -->
         <spring-ai.version>2.0.3</spring-ai.version>
         <!-- Official Anthropic Java SDK. Used only by agentgate-playground (AG-A02). -->
-        <anthropic-java.version>3.17.0</anthropic-java.version>
+        <anthropic-java.version>3.18.0</anthropic-java.version>
         <!-- springdoc 3.1.x is the Boot 4.1 line (3.0.x is Boot 4.0, 3.2.x is Boot 4.2). -->
         <springdoc.version>3.1.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
