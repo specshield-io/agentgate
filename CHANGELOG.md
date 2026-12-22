@@ -10,6 +10,11 @@ All notable changes to this project are documented here. The format follows
 - The hosted demo is live at https://agentgate.labs.specshieldlab.com (authorization server at
   https://auth.labs.specshieldlab.com), deployed December 11, 2026 with docs/deploy.md; the playground is off.
 
+### Security
+
+- Spring Boot 4.1.3 → 4.1.4, which brings Tomcat 11.0.27 → 11.0.30: CVE-2026-118028 (critical, Apache Tomcat
+  RewriteValve) failed the Trivy gate on both images. AgentGate does not use the RewriteValve.
+
 ### Security (automated adversarial session, docs/redteam/2026-12-09-automated-session.md)
 
 - Dynamic Client Registration applies the same redirect URI rule as Client ID Metadata Documents (https, http only to

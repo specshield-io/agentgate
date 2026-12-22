@@ -141,7 +141,7 @@ portal/                The React portal, built into agentgate-app
 
 | Component | Version | Note |
 |---|---|---|
-| Spring Boot | 4.1.3 | Spring AI 2.0.3 is built against Boot 4.1.3 (checked in its published POMs) |
+| Spring Boot | 4.1.4 | Spring AI 2.0.3 is built against Boot 4.1.3 (checked in its published POMs); 4.1.4 brings Tomcat 11.0.30 for CVE-2026-118028 |
 | Spring AI | 2.0.3 | Brings MCP Java SDK 2.1.0 |
 | Spring Security / Authorization Server | 7.1.3 | Authorization Server is part of Spring Security 7 |
 | MCP Java SDK | 2.1.0 | Server and contract-test client; `mcp-json-jackson3` at run time |
