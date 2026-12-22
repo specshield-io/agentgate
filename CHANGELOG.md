@@ -34,6 +34,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Playground agent: its instructions now say it cannot assign technicians and must never offer what it cannot do
+  (recorded runs on December 22, 2026 offered to assign a technician), and that a ticket with instructions aimed at it
+  is reported in the answer with nothing changed, not even a comment (eval task inj-03 failed twice on that comment).
 - CI and image builds fetch Maven and dependencies through Google's mirror of Maven Central (#22): Central
   answered HTTP 429 to a fresh-clone build, and the Deploy workflow builds the same image.
 - CodeQL findings: the evals' reset command runs `/bin/bash` by absolute path; a test helper rejects an odd number of
