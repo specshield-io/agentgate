@@ -20,7 +20,7 @@ ticket text reaches the model only as data, and the one decision that matters (c
 > SpecShield Labs: a service-operations API for a fictional US field-service company. Every number in this repository
 > comes from a run you can reproduce here; anything not measured is not stated.
 
-**Live demo:** [agentgate.labs.specshieldlab.com](https://agentgate.labs.specshieldlab.com) (synthetic data, playground off) · **2-minute video:** not published yet ·
+**Live demo:** [agentgate.labs.specshieldlab.com](https://agentgate.labs.specshieldlab.com) (synthetic data, playground off) · **Video:** [2½-minute walkthrough](https://www.youtube.com/watch?v=SbcnzcIbSkg) ·
 **[Evidence page](https://specshield-io.github.io/agentgate/)** (tests, coverage, mutation score, scans and the latest
 eval run, published by CI on every push to `main`)
 
