@@ -47,7 +47,7 @@
 
         <!-- Not managed by Spring Boot 4.1.3; checked on Maven Central on 2026-12-05. -->
         <!-- Spring AI 2.0.3 (2026-11-19): latest 2.0.x; brings the MCP Java SDK 2.1.0 and builds on Boot 4.1.3. -->
-        <spring-ai.version>2.0.3</spring-ai.version>
+        <spring-ai.version>2.0.4</spring-ai.version>
         <!-- Official Anthropic Java SDK. Used only by agentgate-playground (AG-A02). -->
         <anthropic-java.version>3.17.0</anthropic-java.version>
         <!-- springdoc 3.1.x is the Boot 4.1 line (3.0.x is Boot 4.0, 3.2.x is Boot 4.2). -->
@@ -58,7 +58,7 @@
         <wiremock.version>3.13.2</wiremock.version>
         <rest-assured.version>6.3.0</rest-assured.version>
         <!-- MCP Java SDK client for contract tests: the same version Spring AI 2.0.3 uses on the server side. -->
-        <mcp-sdk.version>2.1.0</mcp-sdk.version>
+        <mcp-sdk.version>2.1.1</mcp-sdk.version>
         <!-- JSON Schema validation of MCP tool arguments: the version MCP SDK 2.1.0 (mcp-json-jackson3) brings. -->
         <json-schema-validator.version>3.0.6</json-schema-validator.version>
         <bucket4j.version>8.23.0</bucket4j.version>
